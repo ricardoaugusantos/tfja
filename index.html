@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>TJFA • Sortedor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar__row">
+      <div>
+        <div class="topbar__title">TJFA • Sortedor</div>
+        <!-- <div class="topbar__subtitle">Mobile-first • HTML/CSS/JS puro</div> -->
+      </div>
+      <span class="pill pill--gold">v1.0.1</span>
+    </div>
+
+    <!-- <div class="topbar__rules">
+      ✅ entra (inclui “1/2”). Fora: ⁉️/❌/🚑/🟨🟨/🟥. Bolinha 🔴/⚫️ = travado no time.
+    </div> -->
+
+    <div class="topbar__actions">
+      <button id="btnSortTop" class="btn btn--primary" type="button">Sortear</button>  
+      <button id="btnClearTop" class="btn btn--ghost" type="button">Limpar</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 1) Input -->
+    <section class="card">
+      <div class="section-title">1) Cole a lista</div>
+      <textarea id="rawList" class="textarea" spellcheck="false"></textarea>
+
+      <div class="pills">
+        <span class="pill pill--blue">✅ confirmado</span>
+        <span class="pill pill--muted">🔴/⚫️ travado</span>
+        <span class="pill pill--danger">⁉️/❌/🚑/🟨🟨/🟥 fora</span>
+      </div>
+    </section>
+
+    <!-- 2) Por posição -->
+    <section class="card">
+      <div class="section-title">2) Elegíveis por posição</div>
+
+      <details class="accordion" open>
+        <summary class="accordion__summary">
+          <span>Goleiro</span>
+          <span class="meta" id="countGK">0</span>
+        </summary>
+        <div class="accordion__body" id="posGK"></div>
+      </details>
+
+      <details class="accordion">
+        <summary class="accordion__summary">
+          <span>Defensor</span>
+          <span class="meta" id="countDEF">0</span>
+        </summary>
+        <div class="accordion__body" id="posDEF"></div>
+      </details>
+
+      <details class="accordion">
+        <summary class="accordion__summary">
+          <span>Meio-campista</span>
+          <span class="meta" id="countMID">0</span>
+        </summary>
+        <div class="accordion__body" id="posMID"></div>
+      </details>
+
+      <details class="accordion">
+        <summary class="accordion__summary">
+          <span>Atacante</span>
+          <span class="meta" id="countATT">0</span>
+        </summary>
+        <div class="accordion__body" id="posATT"></div>
+      </details>
+    </section>
+
+    <!-- 3) Times paralelos + swap -->
+    <section class="card">
+      <div class="section-title">3) Times (paralelos) + swap</div>
+
+      <div class="teams">
+        <!-- Vermelho -->
+        <div class="team team--red">
+          <div class="team__header">
+            <div class="team__name"><span class="dot dot--red"></span> Vermelho</div>
+            <div class="team__count" id="redCount">0</div>
+          </div>
+          <div class="team__list" id="redList"></div>
+        </div>
+
+        <!-- Swap -->
+        <div class="swap">
+          <div class="swap__icon">🔁</div>
+          <div class="swap__hint">Selecione <b>livres</b> nos 2 times e toque em <b>Trocar</b>.</div>
+          <button id="btnSwap" class="btn btn--disabled" type="button" disabled>Trocar</button>
+          <button id="btnUncheck" class="btn btn--ghost" type="button">Desmarcar</button>
+        </div>
+
+        <!-- Preto -->
+        <div class="team team--black">
+          <div class="team__header">
+            <div class="team__name"><span class="dot dot--black"></span> Preto</div>
+            <div class="team__count" id="blackCount">0</div>
+          </div>
+          <div class="team__list" id="blackList"></div>
+        </div>
+      </div>
+
+      <div class="hint" id="hintArea"></div>
+    
+      <button id="btnImage" class="btn btn--primary" type="button" style="margin-top:10px;">
+        Gerar imagem (WhatsApp)
+      </button>
+
+        <canvas id="shareCanvas" style="display:none;"></canvas>
+
+    </section>
+
+    <footer class="footer">TJFA • Sortedor • LocalStorage habilitado</footer>
+  </main>
+
+  <div class="bottombar">
+    <button id="btnSortBottom" class="btn btn--primary" type="button">Sortear</button>
+    <button id="btnClearBottom" class="btn btn--ghost" type="button">Limpar</button>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>

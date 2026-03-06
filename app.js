@@ -1,0 +1,738 @@
+(() => {
+  const STORAGE_KEY = "tjfa.sortedor.v1";
+
+  // ---------- DOM ----------
+  const elRaw = document.getElementById("rawList");
+
+  const elPos = {
+    GK: document.getElementById("posGK"),
+    DEF: document.getElementById("posDEF"),
+    MID: document.getElementById("posMID"),
+    ATT: document.getElementById("posATT"),
+  };
+  const elCount = {
+    GK: document.getElementById("countGK"),
+    DEF: document.getElementById("countDEF"),
+    MID: document.getElementById("countMID"),
+    ATT: document.getElementById("countATT"),
+  };
+
+  const elRedList = document.getElementById("redList");
+  const elBlackList = document.getElementById("blackList");
+  const elRedCount = document.getElementById("redCount");
+  const elBlackCount = document.getElementById("blackCount");
+  const elHint = document.getElementById("hintArea");
+
+  const btnSortTop = document.getElementById("btnSortTop");
+  const btnSortBottom = document.getElementById("btnSortBottom");
+  const btnClearTop = document.getElementById("btnClearTop");
+  const btnClearBottom = document.getElementById("btnClearBottom");
+  const btnSwap = document.getElementById("btnSwap");
+  const btnUncheck = document.getElementById("btnUncheck");
+  const btnImage = document.getElementById("btnImage");
+  const shareCanvas = document.getElementById("shareCanvas");
+
+  // ---------- STATE ----------
+  let state = {
+    rawText: "",
+    players: [],
+    selectedIds: new Set(),
+  };
+
+  // ---------- UTIL ----------
+  const uid = () => `${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function setHint(text) {
+    if (!elHint) return;
+    elHint.textContent = text || "";
+  }
+
+  function saveState() {
+    const toSave = {
+      rawText: state.rawText,
+      players: state.players,
+      savedAt: new Date().toISOString(),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+  }
+
+  function loadState() {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return false;
+    try {
+      const parsed = JSON.parse(raw);
+      if (!parsed || !Array.isArray(parsed.players)) return false;
+      state.rawText = parsed.rawText || "";
+      state.players = parsed.players || [];
+      state.selectedIds = new Set();
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function clearAll() {
+    localStorage.removeItem(STORAGE_KEY);
+    state = { rawText: "", players: [], selectedIds: new Set() };
+    if (elRaw) elRaw.value = "";
+    renderAll();
+    setHint("Dados limpos (localStorage apagado).");
+  }
+
+  // ---------- PARSER ----------
+  function detectSection(line) {
+    const t = line.toUpperCase();
+    if (t.includes("GOLEIRO")) return "GK";
+    if (t.includes("DEFENSOR")) return "DEF";
+    if (t.includes("MEIO")) return "MID";
+    if (t.includes("ATAC")) return "ATT";
+    return null;
+  }
+
+  function isLegendLine(line) {
+    const s = line.trim();
+    if (!s.startsWith("(")) return false;
+    const idx = s.indexOf(")");
+    if (idx < 2 || idx > 10) return false;
+
+    const tail = s.slice(idx + 1).toUpperCase();
+    if (tail.includes("PRESENTE")) return true;
+    if (tail.includes("AUSENTE")) return true;
+    if (tail.includes("MACHUC")) return true;
+    if (tail.includes("PENDUR")) return true;
+    if (tail.includes("SUSPENS")) return true;
+
+    if (tail.trim().length <= 20) return true;
+    return false;
+  }
+
+  function isProbablyPlayerLine(line) {
+    const s = line.trim();
+    if (!s) return false;
+    if (s.endsWith(":")) return false;
+    if (isLegendLine(s)) return false;
+    return /[A-Za-zÀ-ÖØ-öø-ÿ]/.test(s);
+  }
+
+  function hasAny(s, arr) {
+    return arr.some((x) => s.includes(x));
+  }
+
+  function dbgChars(label, s) {
+  const arr = Array.from(s);
+  const hex = arr.map((ch) => "U+" + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"));
+  console.log(label, JSON.stringify(s), hex.join(" "));
+}
+
+  function parsePlayerLine(line, pos) {
+    // Fora: ❌, 🚑, ⁉️, 🟥
+    // Obs: 🟨🟨 NÃO exclui (se tiver ✅ ou 1/2, entra)
+    const ICON_OUT = ["❌", "🚑", "⁉️", "🟥"];
+    const confirmed = line.includes("✅") || line.includes("1/2");
+    const isOut = hasAny(line, ICON_OUT);
+
+    if (!confirmed) return null;
+    if (isOut) return null;
+
+    const hasRed = line.includes("🔴");
+    const hasBlack = line.includes("⚫️") || line.includes("⚫");
+
+    let lockedTeam = null;
+    if (hasRed && !hasBlack) lockedTeam = "red";
+    if (hasBlack && !hasRed) lockedTeam = "black";
+    const locked = lockedTeam !== null;
+
+    // -------- clean name (ROBUSTO WhatsApp) --------
+    let name = line;
+
+    // 1) Normaliza agressivo (decompõe)
+    try {
+      name = name.normalize("NFD");
+    } catch {
+      // ignore
+    }
+
+    // 2) Remove invisíveis comuns
+    name = name.replace(/[\uFE0F\u200D\u200B\u200C\u200E\u200F]/g, "");
+
+    // 3) Corrige "c" + combinantes (cedilha etc) + vogal => "ç" + vogal
+    // cobre: Beiço, Gaúcho (não afeta), etc.
+    name = name.replace(/([cC])[\u0300-\u036F]+([aeiouAEIOU])/g, (_, c, v) => {
+      return (c === "C" ? "Ç" : "ç") + v;
+    });
+
+    // 4) Se algum caminho virou "c o" (espaço no meio), corrige também
+    name = name.replace(/([cC])\s+([aeiouAEIOU])/g, (_, c, v) => {
+      return (c === "C" ? "Ç" : "ç") + v;
+    });
+
+    // 5) Recompõe
+    try {
+      name = name.normalize("NFC");
+    } catch {
+      // ignore
+    }
+
+    // Remove bullets
+    name = name.replace(/^[•\-\u2022]+\s*/g, "");
+
+    // Remove status/icons (mantém só nome)
+    name = name
+      .replaceAll("✅", "")
+      .replaceAll("❌", "")
+      .replaceAll("🚑", "")
+      .replaceAll("⁉️", "")
+      .replaceAll("🟨", "")
+      .replaceAll("🟥", "")
+      .replaceAll("🔴", "")
+      .replaceAll("⚫️", "")
+      .replaceAll("⚫", "")
+      .replaceAll("🧤", "")
+      .replaceAll("(G)", "")
+      .replaceAll("1/2", "");
+
+    name = name.trim();
+
+    // mantém letras + marcas combinantes + números + espaços e poucos símbolos
+    name = name.replace(/[^\p{L}\p{M}\p{N}\s\(\)'\-._]/gu, " ");
+
+// ✅ agora SIM: se o sanitize criou "c o", corrige pra "ço"
+    name = name.replace(/([cC])\s+([aeiouAEIOU])/g, (_, c, v) => {
+     return (c === "C" ? "Ç" : "ç") + v;
+});
+
+    name = name.replace(/\s+/g, " ").trim();
+
+    if (!name) return null;
+
+    const upper = name.toUpperCase();
+    if (
+      upper === "PRESENTE" ||
+      upper === "AUSENTE" ||
+      upper.includes("MACHUC") ||
+      upper.includes("PENDUR") ||
+      upper.includes("SUSPENS")
+    ) {
+      return null;
+    }
+
+    return {
+      id: uid(),
+      name,
+      pos,
+      lockedTeam,
+      locked,
+      team: lockedTeam || "red",
+    };
+  }
+
+  function parseRawText(rawText) {
+    const lines = (rawText || "").split(/\r?\n/);
+    let currentPos = null;
+    const players = [];
+
+    for (const line0 of lines) {
+      const line = (line0 || "").trim();
+      if (!line) continue;
+
+      const sec = detectSection(line);
+      if (sec) {
+        currentPos = sec;
+        continue;
+      }
+      if (!currentPos) continue;
+      if (!isProbablyPlayerLine(line)) continue;
+
+      const p = parsePlayerLine(line, currentPos);
+      if (p) players.push(p);
+    }
+
+    const seen = new Set();
+    const dedup = [];
+    for (const p of players) {
+      const key = `${p.pos}::${p.name.toLowerCase()}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      dedup.push(p);
+    }
+    return dedup;
+  }
+
+  // ---------- ASSIGNMENT (SORT) ----------
+  function countPosTeam(players, pos, team) {
+    return players.filter((p) => p.pos === pos && p.team === team).length;
+  }
+
+  function decideExtraSide(totalCounts, lockedCounts) {
+    if (lockedCounts.red > lockedCounts.black) return "black";
+    if (lockedCounts.black > lockedCounts.red) return "red";
+    if (totalCounts.red > totalCounts.black) return "black";
+    if (totalCounts.black > totalCounts.red) return "red";
+    return Math.random() < 0.5 ? "red" : "black";
+  }
+
+  function assignTeams(players) {
+    for (const p of players) p.team = p.lockedTeam ? p.lockedTeam : null;
+
+    const positions = ["GK", "DEF", "MID", "ATT"];
+
+    let totals = {
+      red: players.filter((p) => p.team === "red").length,
+      black: players.filter((p) => p.team === "black").length,
+    };
+
+    for (const pos of positions) {
+      const posPlayers = players.filter((p) => p.pos === pos);
+      const totalPos = posPlayers.length;
+
+      const lockedPos = posPlayers.filter((p) => p.locked);
+      const lockedCounts = {
+        red: lockedPos.filter((p) => p.team === "red").length,
+        black: lockedPos.filter((p) => p.team === "black").length,
+      };
+
+      const base = Math.floor(totalPos / 2);
+      const remainder = totalPos % 2;
+      const extraSide = remainder === 1 ? decideExtraSide(totals, lockedCounts) : null;
+
+      const target = {
+        red: base + (remainder === 1 && extraSide === "red" ? 1 : 0),
+        black: base + (remainder === 1 && extraSide === "black" ? 1 : 0),
+      };
+
+      if (pos === "GK" && totalPos >= 2) {
+        if (target.red === 0) target.red = 1;
+        if (target.black === 0) target.black = 1;
+      }
+
+      let free = shuffle(posPlayers.filter((p) => !p.locked));
+
+      const need = {
+        red: Math.max(0, target.red - lockedCounts.red),
+        black: Math.max(0, target.black - lockedCounts.black),
+      };
+
+      for (const team of ["red", "black"]) {
+        for (let i = 0; i < need[team]; i++) {
+          const p = free.shift();
+          if (!p) break;
+          p.team = team;
+          totals[team] += 1;
+        }
+      }
+
+      while (free.length) {
+        const p = free.shift();
+        const redPosNow = countPosTeam(players, pos, "red");
+        const blackPosNow = countPosTeam(players, pos, "black");
+
+        let team = null;
+        if (redPosNow < blackPosNow) team = "red";
+        else if (blackPosNow < redPosNow) team = "black";
+        else team = totals.red <= totals.black ? "red" : "black";
+
+        p.team = team;
+        totals[team] += 1;
+      }
+    }
+
+    for (const p of players) {
+      if (!p.team) {
+        p.team = totals.red <= totals.black ? "red" : "black";
+        totals[p.team] += 1;
+      }
+    }
+
+    const gks = players.filter((p) => p.pos === "GK");
+    if (gks.length >= 2) {
+      const redGK = gks.filter((p) => p.team === "red").length;
+      const blackGK = gks.filter((p) => p.team === "black").length;
+
+      if (redGK === 0 || blackGK === 0) {
+        const missing = redGK === 0 ? "red" : "black";
+        const donor = missing === "red" ? "black" : "red";
+        const movable = gks.find((p) => !p.locked && p.team === donor);
+        if (movable) movable.team = missing;
+      }
+    }
+  }
+
+  // ---------- RENDER ----------
+  function posLabel(pos) {
+    if (pos === "GK") return "GOL";
+    if (pos === "DEF") return "DEF";
+    if (pos === "MID") return "MEI";
+    return "ATA";
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replaceAll("&", "&amp;")
+      .replaceAll("<", "&lt;")
+      .replaceAll(">", "&gt;")
+      .replaceAll('"', "&quot;")
+      .replaceAll("'", "&#039;");
+  }
+
+  function playerRowHTML(p) {
+    const teamClass = p.team === "red" ? "team--red" : "team--black";
+    const badgeClass =
+      p.pos === "GK" ? "badge--gk" : p.pos === "DEF" ? "badge--def" : p.pos === "MID" ? "badge--mid" : "badge--att";
+
+    const lockedBadge = p.locked ? `<span class="badge badge--lock">LOCK</span>` : "";
+    const lockedSub = p.locked ? `Travado (${p.lockedTeam === "red" ? "🔴" : "⚫️"})` : "Livre (pode trocar)";
+    const disabled = p.locked ? "disabled" : "";
+
+    return `
+      <label class="player ${teamClass} ${p.locked ? "is-locked" : ""}">
+        <input type="checkbox" data-id="${p.id}" ${disabled} />
+        <div class="player__main">
+          <div class="player__title">
+            ${escapeHtml(p.name)}
+            <span class="badge ${badgeClass}">${posLabel(p.pos)}</span>
+            ${lockedBadge}
+          </div>
+          <div class="player__sub">${lockedSub}</div>
+        </div>
+      </label>
+    `;
+  }
+
+  function posItemHTML(p) {
+    const tags = [];
+    if (p.lockedTeam === "red") tags.push(`<span class="pill pill--red">🔴</span>`);
+    if (p.lockedTeam === "black") tags.push(`<span class="pill pill--black">⚫️</span>`);
+
+    return `
+      <div class="pos-item ${p.locked ? "is-locked" : ""}">
+        <div class="pos-item__name">${escapeHtml(p.name)}</div>
+        <div class="pos-item__tags">${tags.join("")}</div>
+      </div>
+    `;
+  }
+
+  function renderPositions(players) {
+    const byPos = { GK: [], DEF: [], MID: [], ATT: [] };
+    for (const p of players) byPos[p.pos].push(p);
+
+    for (const k of ["GK", "DEF", "MID", "ATT"]) {
+      if (elCount[k]) elCount[k].textContent = String(byPos[k].length);
+      if (elPos[k]) elPos[k].innerHTML = byPos[k].map(posItemHTML).join("");
+    }
+  }
+
+  function bindCheckboxes() {
+    state.selectedIds = new Set();
+
+    document.querySelectorAll('input[type="checkbox"][data-id]').forEach((cb) => {
+      cb.addEventListener("change", () => {
+        const id = cb.getAttribute("data-id");
+        if (!id) return;
+
+        if (cb.checked) state.selectedIds.add(id);
+        else state.selectedIds.delete(id);
+
+        updateSwapButtonState();
+      });
+    });
+  }
+
+  function updateSwapButtonState() {
+    if (!btnSwap) return;
+    const n = state.selectedIds.size;
+    const ok = n === 1 || n === 2;
+    btnSwap.disabled = !ok;
+    btnSwap.classList.toggle("btn--disabled", !ok);
+    btnSwap.classList.toggle("btn--primary", ok);
+  }
+
+  function renderTeams(players) {
+    const red = players.filter((p) => p.team === "red");
+    const black = players.filter((p) => p.team === "black");
+
+    if (elRedCount) elRedCount.textContent = String(red.length);
+    if (elBlackCount) elBlackCount.textContent = String(black.length);
+
+    if (elRedList) elRedList.innerHTML = red.map(playerRowHTML).join("");
+    if (elBlackList) elBlackList.innerHTML = black.map(playerRowHTML).join("");
+
+    bindCheckboxes();
+    updateSwapButtonState();
+  }
+
+  function renderAll() {
+    renderPositions(state.players);
+    renderTeams(state.players);
+
+    if (!state.players.length) {
+      setHint("Cole a lista e clique em Sortear.");
+      return;
+    }
+
+    const totals = {
+      red: state.players.filter((p) => p.team === "red").length,
+      black: state.players.filter((p) => p.team === "black").length,
+    };
+    const gk = {
+      red: state.players.filter((p) => p.team === "red" && p.pos === "GK").length,
+      black: state.players.filter((p) => p.team === "black" && p.pos === "GK").length,
+    };
+
+    setHint(
+      `Elegíveis: ${state.players.length}\nTimes: 🔴 ${totals.red} x ${totals.black} ⚫️\nGoleiros: 🔴 ${gk.red} x ${gk.black} ⚫️`
+    );
+  }
+
+  // ---------- ACTIONS ----------
+  function uncheckAll() {
+    document.querySelectorAll('input[type="checkbox"][data-id]').forEach((cb) => (cb.checked = false));
+    state.selectedIds.clear();
+    updateSwapButtonState();
+  }
+
+  function doToggleTeams() {
+    const ids = Array.from(state.selectedIds);
+    if (!(ids.length === 1 || ids.length === 2)) {
+      alert("Selecione 1 ou 2 jogadores livres para trocar de time.");
+      return;
+    }
+
+    const setIds = new Set(ids);
+    for (const p of state.players) {
+      if (p.locked) continue;
+      if (!setIds.has(p.id)) continue;
+      p.team = p.team === "red" ? "black" : "red";
+    }
+
+    uncheckAll();
+    saveState();
+    renderAll();
+  }
+
+  function doSort() {
+    const rawText = elRaw ? elRaw.value || "" : "";
+    state.rawText = rawText;
+
+    const players = parseRawText(rawText);
+    if (!players.length) {
+      state.players = [];
+      saveState();
+      renderAll();
+      alert("Não encontrei jogadores elegíveis. Verifique ✅ (ou 1/2) e as seções por posição.");
+      return;
+    }
+
+    assignTeams(players);
+    state.players = players;
+
+    uncheckAll();
+    saveState();
+    renderAll();
+  }
+
+  // ---------- IMAGE (WhatsApp) ----------
+  function groupTeam(players, team) {
+    const order = ["GK", "DEF", "MID", "ATT"];
+    const labels = { GK: "GOLEIRO", DEF: "DEFENSORES", MID: "MEIO-CAMPISTAS", ATT: "ATACANTES" };
+
+    const map = { GK: [], DEF: [], MID: [], ATT: [] };
+    players
+      .filter((p) => p.team === team)
+      .forEach((p) => map[p.pos].push(p.name));
+
+    return order.map((pos) => ({
+      pos,
+      title: labels[pos],
+      names: map[pos],
+    }));
+  }
+
+  function fitText(ctx, text, maxWidth, startSize, fontFamily, weight) {
+    let size = startSize;
+    while (size > 10) {
+      ctx.font = `${weight} ${size}px ${fontFamily}`;
+      if (ctx.measureText(text).width <= maxWidth) return size;
+      size -= 1;
+    }
+    return size;
+  }
+
+  function downloadCanvasPNG(canvas, filename) {
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }, "image/png");
+  }
+
+  function generateTeamsImage() {
+    if (!state.players || state.players.length === 0) {
+      alert("Primeiro faça o sorteio.");
+      return;
+    }
+    if (!shareCanvas) {
+      alert("Canvas nao encontrado (shareCanvas).");
+      return;
+    }
+
+    const W = 1080;
+    const H = 1350;
+
+    shareCanvas.width = W;
+    shareCanvas.height = H;
+    const ctx = shareCanvas.getContext("2d");
+
+    const YELLOW = "#f5c542";
+    const RED_CARD = "#7b1e1e";
+    const BLACK_CARD = "#0b0b0b";
+    const WHITE = "#ffffff";
+    const BLACK = "#111111";
+
+    ctx.fillStyle = YELLOW;
+    ctx.fillRect(0, 0, W, H);
+
+    const pad = 70;
+    const headerH = 190;
+
+    ctx.fillStyle = BLACK;
+    const titleMaxW = W - pad * 2 - 260;
+    const titleSize = fitText(ctx, "TIMES CONFIRMADOS", titleMaxW, 64, "Arial", "900");
+    ctx.font = `900 ${titleSize}px Arial`;
+    ctx.fillText("TIMES CONFIRMADOS", pad, pad + 40);
+
+    const confirmed = state.players.length;
+    ctx.font = `500 32px Arial`;
+    ctx.fillText(`Confirmados: ${confirmed}`, pad, pad + 95);
+
+    function drawCard(x, y, w, h, bg) {
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
+    }
+
+    function drawSectionTitle(text, x, y, color) {
+      ctx.fillStyle = color;
+      ctx.font = "900 30px Arial";
+      ctx.fillText(text, x, y);
+      return y + 34;
+    }
+
+    function drawList(names, x, y, color) {
+      ctx.fillStyle = color;
+      ctx.font = "500 28px Arial";
+      const lineH = 34;
+      for (const name of names) {
+        ctx.fillText(`• ${name}`, x, y);
+        y += lineH;
+      }
+      return y + 8;
+    }
+
+    function drawTeamCard(team, x, y, w, h, bg, title) {
+      drawCard(x, y, w, h, bg);
+
+      const innerPad = 40;
+      let cursorY = y + 60;
+
+      ctx.fillStyle = WHITE;
+      ctx.font = "900 44px Arial";
+      ctx.fillText(title, x + innerPad, cursorY);
+      cursorY += 60;
+
+      const sections = groupTeam(state.players, team);
+
+      for (const sec of sections) {
+        if (!sec.names.length) continue;
+
+        cursorY = drawSectionTitle(sec.title, x + innerPad, cursorY, WHITE);
+        cursorY = drawList(sec.names, x + innerPad, cursorY, WHITE);
+
+        if (cursorY > y + h - 40) break;
+      }
+    }
+
+    function drawCardsAndDownload() {
+      const gap = 60;
+      const cardW = Math.floor((W - pad * 2 - gap) / 2);
+      const cardH = H - headerH - pad;
+
+      const topY = headerH;
+      const redX = pad;
+      const blackX = pad + cardW + gap;
+
+      drawTeamCard("red", redX, topY, cardW, cardH, RED_CARD, "TIME VERMELHO");
+      drawTeamCard("black", blackX, topY, cardW, cardH, BLACK_CARD, "TIME PRETO");
+
+      downloadCanvasPNG(shareCanvas, "times-tjfa.png");
+    }
+
+    const logoImg = new Image();
+    logoImg.onload = () => {
+      const maxSize = 200;
+
+      const ratio = logoImg.width / logoImg.height;
+      let drawW, drawH;
+
+      if (ratio >= 1) {
+        drawW = maxSize;
+        drawH = maxSize / ratio;
+      } else {
+        drawH = maxSize;
+        drawW = maxSize * ratio;
+      }
+
+      const logoX = W - pad - drawW;
+      const logoY = pad - 20;
+
+      ctx.drawImage(logoImg, logoX, logoY, drawW, drawH);
+      drawCardsAndDownload();
+    };
+
+    logoImg.onerror = () => {
+      drawCardsAndDownload();
+    };
+
+    logoImg.src = "./logo.png";
+  }
+
+  // ---------- INIT ----------
+  function wireEvents() {
+    if (btnSortTop) btnSortTop.addEventListener("click", doSort);
+    if (btnSortBottom) btnSortBottom.addEventListener("click", doSort);
+
+    if (btnClearTop) btnClearTop.addEventListener("click", clearAll);
+    if (btnClearBottom) btnClearBottom.addEventListener("click", clearAll);
+
+    if (btnUncheck) btnUncheck.addEventListener("click", uncheckAll);
+    if (btnSwap) btnSwap.addEventListener("click", doToggleTeams);
+
+    if (btnImage) btnImage.addEventListener("click", generateTeamsImage);
+  }
+
+  function boot() {
+    const restored = loadState();
+    if (elRaw) {
+      if (restored) elRaw.value = state.rawText || "";
+      else elRaw.value = "";
+    }
+
+    wireEvents();
+    renderAll();
+  }
+
+  boot();
+})();
