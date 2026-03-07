@@ -543,23 +543,15 @@
   function groupTeam(players, team) {
     const order = ["GK", "DEF", "MID", "ATT"];
     const labels = { GK: "GOLEIRO", DEF: "DEFENSORES", MID: "MEIO-CAMPISTAS", ATT: "ATACANTES" };
-
     const map = { GK: [], DEF: [], MID: [], ATT: [] };
-    players
-      .filter((p) => p.team === team)
-      .forEach((p) => map[p.pos].push(p.name));
-
-    return order.map((pos) => ({
-      pos,
-      title: labels[pos],
-      names: map[pos],
-    }));
+    players.filter((p) => p.team === team).forEach((p) => map[p.pos].push(p.name));
+    return order.map((pos) => ({ pos, title: labels[pos], names: map[pos] }));
   }
 
-  function fitText(ctx, text, maxWidth, startSize, fontFamily, weight) {
+  function fitText(ctx, text, maxWidth, startSize, weight) {
     let size = startSize;
     while (size > 10) {
-      ctx.font = `${weight} ${size}px ${fontFamily}`;
+      ctx.font = `${weight} ${size}px Arial`;
       if (ctx.measureText(text).width <= maxWidth) return size;
       size -= 1;
     }
@@ -580,132 +572,216 @@
     }, "image/png");
   }
 
+  // desenha retângulo com cantos arredondados
+  function roundRect(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y,     x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x,     y + h, rr);
+    ctx.arcTo(x,     y + h, x,     y,     rr);
+    ctx.arcTo(x,     y,     x + w, y,     rr);
+    ctx.closePath();
+  }
+
   function generateTeamsImage() {
     if (!state.players || state.players.length === 0) {
-      alert("Primeiro faça o sorteio.");
+      setHint("Faça o sorteio antes de gerar a imagem.");
       return;
     }
     if (!shareCanvas) {
-      alert("Canvas nao encontrado (shareCanvas).");
+      setHint("Canvas não encontrado.");
       return;
     }
 
+    // ── dimensões ──────────────────────────────────────────
     const W = 1080;
     const H = 1350;
-
-    shareCanvas.width = W;
+    shareCanvas.width  = W;
     shareCanvas.height = H;
     const ctx = shareCanvas.getContext("2d");
 
-    const YELLOW = "#f5c542";
-    const RED_CARD = "#7b1e1e";
-    const BLACK_CARD = "#0b0b0b";
-    const WHITE = "#ffffff";
-    const BLACK = "#111111";
+    // ── paleta ─────────────────────────────────────────────
+    const GOLD      = "#f5c518";
+    const INK       = "#111111";
+    const INK_MUTED = "rgba(0,0,0,0.50)";
+    const RED       = "#9b1818";
+    const BLACK_T   = "#111111";
+    const WHITE     = "#ffffff";
 
-    ctx.fillStyle = YELLOW;
+    // ── card ───────────────────────────────────────────────
+    const CP = 48;
+    const CR = 26;
+    const CX = CP, CY = CP;
+    const CW = W - CP * 2;
+    const CH = H - CP * 2;
+
+    // fundo amarelo
+    ctx.fillStyle = GOLD;
     ctx.fillRect(0, 0, W, H);
 
-    const pad = 70;
-    const headerH = 190;
+    // card branco translúcido
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fill();
 
-    ctx.fillStyle = BLACK;
-    const titleMaxW = W - pad * 2 - 260;
-    const titleSize = fitText(ctx, "TIMES CONFIRMADOS", titleMaxW, 64, "Arial", "900");
+    // borda do card
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.strokeStyle = "rgba(0,0,0,0.12)";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // faixa preta no topo
+    ctx.save();
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.clip();
+    ctx.fillStyle = INK;
+    ctx.fillRect(CX, CY, CW, 4);
+    ctx.restore();
+
+    // ── header ─────────────────────────────────────────────
+    const HDR_H = 170;
+    const HDR_Y = CY + 4;
+
+    ctx.save();
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.clip();
+    ctx.fillStyle = "rgba(0,0,0,0.06)";
+    ctx.fillRect(CX, HDR_Y, CW, HDR_H);
+    ctx.restore();
+
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(CX, HDR_Y + HDR_H, CW, 1);
+
+    // título
+    const titleX    = CX + 52;
+    const maxTitleW = CW - 260;
+    const titleSize = fitText(ctx, "TIMES CONFIRMADOS", maxTitleW, 68, "900");
+    ctx.fillStyle = INK;
     ctx.font = `900 ${titleSize}px Arial`;
-    ctx.fillText("TIMES CONFIRMADOS", pad, pad + 40);
+    ctx.fillText("TIMES CONFIRMADOS", titleX, HDR_Y + 82);
 
-    const confirmed = state.players.length;
-    ctx.font = `500 32px Arial`;
-    ctx.fillText(`Confirmados: ${confirmed}`, pad, pad + 95);
+    // subtítulo
+    ctx.fillStyle = INK_MUTED;
+    ctx.font = "700 28px Arial";
+    ctx.fillText(`${state.players.length} confirmados  •  Sorteio realizado`, titleX, HDR_Y + 130);
 
-    function drawCard(x, y, w, h, bg) {
-      ctx.fillStyle = bg;
-      ctx.fillRect(x, y, w, h);
-    }
+    // ── times (diagonal) ───────────────────────────────────
+    const TEAMS_Y = HDR_Y + HDR_H + 1;
+    const FTR_H   = 56;
+    const TEAMS_H = CH - (HDR_Y - CY) - HDR_H - 1 - FTR_H;
+    const TEAMS_B = TEAMS_Y + TEAMS_H;
+    const MID_X   = CX + CW / 2;
+    ctx.save();
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.clip();
 
-    function drawSectionTitle(text, x, y, color) {
-      ctx.fillStyle = color;
-      ctx.font = "900 30px Arial";
-      ctx.fillText(text, x, y);
-      return y + 34;
-    }
+    // time vermelho — metade esquerda
+    ctx.fillStyle = RED;
+    ctx.fillRect(CX, TEAMS_Y, CW / 2, TEAMS_H);
 
-    function drawList(names, x, y, color) {
-      ctx.fillStyle = color;
-      ctx.font = "500 28px Arial";
-      const lineH = 34;
-      for (const name of names) {
-        ctx.fillText(`• ${name}`, x, y);
-        y += lineH;
-      }
-      return y + 8;
-    }
+    // time preto — metade direita
+    ctx.fillStyle = BLACK_T;
+    ctx.fillRect(MID_X, TEAMS_Y, CW / 2, TEAMS_H);
 
-    function drawTeamCard(team, x, y, w, h, bg, title) {
-      drawCard(x, y, w, h, bg);
+    // linha divisória
+    ctx.fillStyle = "rgba(0,0,0,0.25)";
+    ctx.fillRect(MID_X - 1, TEAMS_Y, 2, TEAMS_H);
 
-      const innerPad = 40;
-      let cursorY = y + 60;
+    ctx.restore();
+
+    // ── texto dos times ────────────────────────────────────
+    const IN    = 44;
+    const halfW = CW / 2 - IN;
+
+    function drawTeamText(team, x) {
+      let cy = TEAMS_Y + 62;
 
       ctx.fillStyle = WHITE;
-      ctx.font = "900 44px Arial";
-      ctx.fillText(title, x + innerPad, cursorY);
-      cursorY += 60;
+      ctx.font = "900 40px Arial";
+      ctx.fillText(team === "red" ? "VERMELHO" : "PRETO", x, cy);
+      cy += 10;
+
+      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fillRect(x, cy, halfW, 2);
+      cy += 24;
 
       const sections = groupTeam(state.players, team);
+      const maxY = TEAMS_B - 30;
 
       for (const sec of sections) {
         if (!sec.names.length) continue;
+        if (cy > maxY) break;
 
-        cursorY = drawSectionTitle(sec.title, x + innerPad, cursorY, WHITE);
-        cursorY = drawList(sec.names, x + innerPad, cursorY, WHITE);
+        // label posição
+        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.font = "900 22px Arial";
+        ctx.fillText(sec.title, x, cy);
+        cy += 30;
 
-        if (cursorY > y + h - 40) break;
+        // jogadores
+        ctx.fillStyle = WHITE;
+        ctx.font = "600 26px Arial";
+        for (const name of sec.names) {
+          if (cy > maxY) break;
+          ctx.fillText("• " + name, x, cy);
+          cy += 32;
+        }
+        cy += 6;
       }
     }
 
-    function drawCardsAndDownload() {
-      const gap = 60;
-      const cardW = Math.floor((W - pad * 2 - gap) / 2);
-      const cardH = H - headerH - pad;
+    ctx.save();
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.clip();
+    drawTeamText("red",   CX + IN);
+    drawTeamText("black", MID_X + IN);
+    ctx.restore();
 
-      const topY = headerH;
-      const redX = pad;
-      const blackX = pad + cardW + gap;
+    // ── rodapé ─────────────────────────────────────────────
+    ctx.save();
+    roundRect(ctx, CX, CY, CW, CH, CR);
+    ctx.clip();
+    ctx.fillStyle = "rgba(0,0,0,0.05)";
+    ctx.fillRect(CX, TEAMS_B, CW, FTR_H);
+    ctx.fillStyle = "rgba(0,0,0,0.08)";
+    ctx.fillRect(CX, TEAMS_B, CW, 1);
+    ctx.fillStyle = INK_MUTED;
+    ctx.font = "700 22px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("TJFA  •  TamoJunto Futebol & Amizade", CX + CW / 2, TEAMS_B + 36);
+    ctx.textAlign = "left";
+    ctx.restore();
 
-      drawTeamCard("red", redX, topY, cardW, cardH, RED_CARD, "TIME VERMELHO");
-      drawTeamCard("black", blackX, topY, cardW, cardH, BLACK_CARD, "TIME PRETO");
-
+    // ── logo ───────────────────────────────────────────────
+    function drawMain() {
       downloadCanvasPNG(shareCanvas, "times-tjfa.png");
     }
 
     const logoImg = new Image();
     logoImg.onload = () => {
-      const maxSize = 200;
+      const maxSize = 150;
+      const ratio   = logoImg.width / logoImg.height;
+      const dw      = ratio >= 1 ? maxSize : maxSize * ratio;
+      const dh      = ratio >= 1 ? maxSize / ratio : maxSize;
+      const lx      = CX + CW - dw - 30;
+      const ly      = HDR_Y + (HDR_H - dh) / 2;
 
-      const ratio = logoImg.width / logoImg.height;
-      let drawW, drawH;
+      // círculo atrás do logo
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(lx + dw / 2, ly + dh / 2, dh / 2 + 6, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255,255,255,0.25)";
+      ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,0.15)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
 
-      if (ratio >= 1) {
-        drawW = maxSize;
-        drawH = maxSize / ratio;
-      } else {
-        drawH = maxSize;
-        drawW = maxSize * ratio;
-      }
-
-      const logoX = W - pad - drawW;
-      const logoY = pad - 20;
-
-      ctx.drawImage(logoImg, logoX, logoY, drawW, drawH);
-      drawCardsAndDownload();
+      ctx.drawImage(logoImg, lx, ly, dw, dh);
+      drawMain();
     };
-
-    logoImg.onerror = () => {
-      drawCardsAndDownload();
-    };
-
+    logoImg.onerror = () => drawMain();
     logoImg.src = "./logo.png";
   }
 
