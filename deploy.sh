@@ -11,7 +11,7 @@ echo "Subindo arquivos para S3..."
 aws s3 sync . s3://$BUCKET --delete \
 --exclude ".git/*" \
 --exclude ".github/*" \
---exclude "README.md"
+--exclude "README.md" \
 --exclude "deploy.sh"
 
 echo "Arquivos enviados."
