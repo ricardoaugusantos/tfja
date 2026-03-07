@@ -12,6 +12,7 @@ aws s3 sync . s3://$BUCKET --delete \
 --exclude ".git/*" \
 --exclude ".github/*" \
 --exclude "README.md"
+--exclude "deploy.sh"
 
 echo "Arquivos enviados."
 
