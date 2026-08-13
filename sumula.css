@@ -1,0 +1,219 @@
+:root{
+  --bg:#0b1220;
+  --card:#111a2b;
+  --muted:#8ea0c2;
+  --text:#e9f1ff;
+  --yellow:#f5c542;
+  --red:#7b1e1e;
+  --black:#0b0b0b;
+  --stroke: rgba(255,255,255,.10);
+  --good: #35d07f;
+}
+*{box-sizing:border-box}
+body{
+  margin:0;
+  font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  background: radial-gradient(1200px 800px at 50% -10%, rgba(245,197,66,.12), transparent 60%), var(--bg);
+  color:var(--text);
+  padding:16px;
+}
+.container{
+  max-width: 980px;
+  margin: 0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+.card{
+  background: rgba(17,26,43,.92);
+  border: 1px solid var(--stroke);
+  border-radius: 16px;
+  padding: 14px;
+  box-shadow: 0 10px 30px rgba(0,0,0,.25);
+}
+.hrow{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:space-between;
+}
+h1{
+  font-size: 18px;
+  margin:0;
+  letter-spacing:.2px;
+}
+.muted{color:var(--muted); font-size:13px}
+.btnrow{
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  justify-content:flex-end;
+}
+.btn{
+  appearance:none;
+  border:1px solid var(--stroke);
+  background: rgba(255,255,255,.06);
+  color:var(--text);
+  border-radius: 14px;
+  padding: 12px 14px;
+  min-height: 48px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor:pointer;
+  width: 100%;
+}
+.btn.primary{
+  background: rgba(245,197,66,.18);
+  border-color: rgba(245,197,66,.45);
+}
+.btn:active{transform: translateY(1px)}
+@media (min-width:640px){
+  .btn{width:auto}
+}
+
+.grid{
+  display:grid;
+  grid-template-columns: 1fr;
+  gap:12px;
+}
+@media (min-width:900px){
+  .grid{
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+label{display:block; font-size:13px; color:var(--muted); margin-bottom:6px; font-weight:700;}
+input, textarea{
+  width:100%;
+  border-radius: 14px;
+  border: 1px solid var(--stroke);
+  background: rgba(0,0,0,.22);
+  color: var(--text);
+  padding: 12px 12px;
+  font-size: 16px; /* evita zoom iOS */
+  outline:none;
+}
+textarea{min-height: 190px; resize: vertical;}
+
+.hint{
+  white-space: pre-wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+/* PREVIEW (o que vira imagem) */
+.previewWrap{
+  display:flex;
+  justify-content:center;
+}
+.preview{
+  width: 100%;
+  max-width: 720px; /* preview no celular */
+  background: #F3E8C8;
+  color:#111;
+  border-radius: 14px;
+  overflow:hidden;
+  border: 1px solid rgba(0,0,0,.25);
+}
+.pvHeader{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  padding: 18px 18px 10px 18px;
+}
+.pvTitle{
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing:.4px;
+  line-height: 1.05;
+  margin:0;
+}
+.pvMeta{
+  font-size: 16px;
+  margin-top: 6px;
+  opacity:.9;
+  font-weight: 700;
+}
+.pvLogo{
+  width: 96px;
+  height: 96px;
+  object-fit: contain;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  flex: 0 0 auto;
+}
+
+.pvBody{
+  padding: 12px 18px 18px 18px;
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.pvTwoCols{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.pvTeams{
+  display:grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.box{
+  border-radius: 0;
+  padding: 14px;
+  min-height: 240px;
+}
+.box.red{background: var(--red); color:#fff;}
+.box.black{background: var(--black); color:#fff;}
+.box.whiteish{background: rgb(255, 255, 255); color:#111; border:1px solid rgba(0,0,0,.18);}
+
+.boxTitle{
+  font-weight: 900;
+  font-size: 22px;
+  margin: 0 0 10px 0;
+  letter-spacing:.2px;
+}
+
+.secTitle{
+  font-weight: 900;
+  font-size: 15px;
+  margin: 12px 0 6px 0;
+  opacity:.95;
+}
+.list{
+  margin:0;
+  padding-left: 18px;
+  list-style: none;
+}
+.list li{
+  margin: 2px 0;
+  line-height: 1.25;
+  font-weight: 700;
+  font-size: 14px;
+}
+
+.smallNote{
+  font-size: 12px;
+  opacity:.85;
+  margin-top: 10px;
+  font-weight: 700;
+}
+
+/* no celular, manter paralelo (como você pediu) mas cabendo */
+@media (max-width:420px){
+  .pvTitle{font-size: 26px}
+  .pvMeta{font-size: 14px}
+  .boxTitle{font-size: 20px}
+  .list li{font-size: 13px}
+  .pvLogo{width: 84px; height:84px}
+}
+
+/* Canvas oculto */
+canvas{display:none}

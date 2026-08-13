@@ -13,7 +13,10 @@
         <div class="topbar__title">TJFA • Sortedor</div>
         <!-- <div class="topbar__subtitle">Mobile-first • HTML/CSS/JS puro</div> -->
       </div>
-      <span class="pill pill--gold">v1.0.2</span>
+      <div class="topbar__links">
+        <a href="./sumula.html" class="pill pill--gold">📋 Súmula</a>
+        <span class="pill pill--gold">v1.1</span>
+      </div>
     </div>
 
     <!-- <div class="topbar__rules">
@@ -28,6 +31,42 @@
 
   <main class="container">
     <!-- 1) Input -->
+<section class="card">
+  <div class="section-title">0) Cores dos times</div>
+
+  <div class="theme-config">
+    <div class="theme-field">
+      <span id="redThemeFieldLabel" class="theme-label">Time da esquerda</span>
+      <div class="theme-picker">
+        <button type="button" class="theme-picker__button" id="redThemeButton" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="redThemeFieldLabel redThemeButtonLabel">
+          <span class="theme-swatch" id="redThemeSwatch"></span>
+          <span class="theme-picker__label" id="redThemeButtonLabel">Vermelho</span>
+          <span class="theme-picker__chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="theme-picker__menu" id="redThemeMenu" role="listbox" aria-labelledby="redThemeFieldLabel" hidden></div>
+      </div>
+    </div>
+
+    <div class="theme-field">
+      <span id="blackThemeFieldLabel" class="theme-label">Time da direita</span>
+      <div class="theme-picker">
+        <button type="button" class="theme-picker__button" id="blackThemeButton" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="blackThemeFieldLabel blackThemeButtonLabel">
+          <span class="theme-swatch" id="blackThemeSwatch"></span>
+          <span class="theme-picker__label" id="blackThemeButtonLabel">Preto</span>
+          <span class="theme-picker__chevron" aria-hidden="true">▾</span>
+        </button>
+        <div class="theme-picker__menu" id="blackThemeMenu" role="listbox" aria-labelledby="blackThemeFieldLabel" hidden></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="hint">
+    Escolha a identidade visual dos dois times antes ou depois de colar a lista.
+    Essas cores também serão usadas na imagem da escalação e na súmula.
+  </div>
+</section>
+
+
     <section class="card">
       <div class="section-title">1) Cole a lista</div>
       <textarea id="rawList" class="textarea" spellcheck="false"></textarea>
@@ -84,7 +123,10 @@
         <!-- Vermelho -->
         <div class="team team--red">
           <div class="team__header">
-            <div class="team__name"><span class="dot dot--red"></span> Vermelho</div>
+            <div class="team__name">
+               <span class="dot" id="redDot"></span>
+               <span id="redTeamLabel">Vermelho</span>
+            </div>
             <div class="team__count" id="redCount">0</div>
           </div>
           <div class="team__list" id="redList"></div>
@@ -101,7 +143,10 @@
         <!-- Preto -->
         <div class="team team--black">
           <div class="team__header">
-            <div class="team__name"><span class="dot dot--black"></span> Preto</div>
+            <div class="team__name">
+              <span class="dot" id="blackDot"></span>
+              <span id="blackTeamLabel">Preto</span>
+            </div>
             <div class="team__count" id="blackCount">0</div>
           </div>
           <div class="team__list" id="blackList"></div>
@@ -126,6 +171,7 @@
     <button id="btnClearBottom" class="btn btn--ghost" type="button">Limpar</button>
   </div>
 
+  <script src="./theme.js"></script>
   <script src="./app.js"></script>
 </body>
 </html>

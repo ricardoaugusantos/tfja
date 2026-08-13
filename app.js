@@ -1,5 +1,5 @@
 (() => {
-  const STORAGE_KEY = "tjfa.sortedor.v1";
+  const { STORAGE_KEY, POSTER_BG, DEFAULT_TEAM_COLORS, TEAM_THEMES, themeCss, drawThemeBlock, fitText, roundRect, downloadCanvasPNG } = window.TJFA;
 
   // ---------- DOM ----------
   const elRaw = document.getElementById("rawList");
@@ -32,11 +32,25 @@
   const btnImage = document.getElementById("btnImage");
   const shareCanvas = document.getElementById("shareCanvas");
 
+  const redThemeButton = document.getElementById("redThemeButton");
+  const blackThemeButton = document.getElementById("blackThemeButton");
+  const redThemeButtonLabel = document.getElementById("redThemeButtonLabel");
+  const blackThemeButtonLabel = document.getElementById("blackThemeButtonLabel");
+  const redThemeSwatch = document.getElementById("redThemeSwatch");
+  const blackThemeSwatch = document.getElementById("blackThemeSwatch");
+  const redThemeMenu = document.getElementById("redThemeMenu");
+  const blackThemeMenu = document.getElementById("blackThemeMenu");
+  const redTeamLabel = document.getElementById("redTeamLabel");
+  const blackTeamLabel = document.getElementById("blackTeamLabel");
+  const redDot = document.getElementById("redDot");
+  const blackDot = document.getElementById("blackDot");
+
   // ---------- STATE ----------
   let state = {
     rawText: "",
     players: [],
     selectedIds: new Set(),
+    teamColors: { ...DEFAULT_TEAM_COLORS },
   };
 
   // ---------- UTIL ----------
@@ -60,6 +74,7 @@
     const toSave = {
       rawText: state.rawText,
       players: state.players,
+      teamColors: state.teamColors || { ...DEFAULT_TEAM_COLORS },
       savedAt: new Date().toISOString(),
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
@@ -74,6 +89,7 @@
       state.rawText = parsed.rawText || "";
       state.players = parsed.players || [];
       state.selectedIds = new Set();
+      state.teamColors = { ...DEFAULT_TEAM_COLORS, ...(parsed.teamColors || {}) };
       return true;
     } catch {
       return false;
@@ -82,10 +98,97 @@
 
   function clearAll() {
     localStorage.removeItem(STORAGE_KEY);
-    state = { rawText: "", players: [], selectedIds: new Set() };
+    state = { rawText: "", players: [], selectedIds: new Set(), teamColors: { ...(state.teamColors || DEFAULT_TEAM_COLORS) } };
     if (elRaw) elRaw.value = "";
     renderAll();
     setHint("Dados limpos (localStorage apagado).");
+  }
+
+
+
+  function getThemeForSide(side) {
+    return window.TJFA.getThemeForSide(state.teamColors, side);
+  }
+
+  function updateThemePicker(side, theme) {
+    const label = side === "red" ? redThemeButtonLabel : blackThemeButtonLabel;
+    const swatch = side === "red" ? redThemeSwatch : blackThemeSwatch;
+    if (label) label.textContent = theme.label;
+    if (swatch) swatch.style.setProperty("--swatch-bg", themeCss(theme));
+  }
+
+  function buildThemeMenu(side) {
+    const menu = side === "red" ? redThemeMenu : blackThemeMenu;
+    if (!menu) return;
+    menu.innerHTML = Object.values(TEAM_THEMES).map(theme => `
+      <button class="theme-option" type="button" data-theme="${theme.key}" aria-selected="false">
+        <span class="theme-option__swatch" style="--swatch-bg:${themeCss(theme)}"></span>
+        <span class="theme-option__text">${theme.label}</span>
+      </button>`).join("");
+    menu.querySelectorAll(".theme-option").forEach(option => {
+      option.addEventListener("click", () => {
+        changeTheme(side, option.dataset.theme);
+        closeThemeMenus();
+      });
+    });
+  }
+
+  function closeThemeMenus() {
+    document.querySelectorAll(".theme-picker").forEach(p => p.classList.remove("is-open"));
+    [redThemeMenu, blackThemeMenu].forEach(menu => { if (menu) menu.hidden = true; });
+    [redThemeButton, blackThemeButton].forEach(btn => { if (btn) btn.setAttribute("aria-expanded", "false"); });
+  }
+
+  function toggleThemeMenu(side) {
+    const button = side === "red" ? redThemeButton : blackThemeButton;
+    const menu = side === "red" ? redThemeMenu : blackThemeMenu;
+    if (!button || !menu) return;
+    const picker = button.closest(".theme-picker");
+    const shouldOpen = menu.hidden;
+    closeThemeMenus();
+    if (shouldOpen) {
+      menu.hidden = false;
+      picker?.classList.add("is-open");
+      button.setAttribute("aria-expanded", "true");
+      const current = state.teamColors?.[side];
+      menu.querySelectorAll(".theme-option").forEach(opt => opt.setAttribute("aria-selected", String(opt.dataset.theme === current)));
+    }
+  }
+
+  function applyThemeToPanel(side, panelId, labelEl, dotEl) {
+    const theme = getThemeForSide(side);
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    panel.style.setProperty("--team-primary", theme.primary);
+    panel.style.setProperty("--team-secondary", theme.secondary || theme.primary);
+    panel.style.setProperty("--team-text", theme.text);
+    panel.style.setProperty("--team-accent", theme.accent);
+    panel.style.setProperty("--team-pattern", themeCss(theme));
+    if (labelEl) labelEl.textContent = theme.label;
+    if (dotEl) {
+      dotEl.style.background = theme.dot;
+      dotEl.style.boxShadow = theme.text === "#111111" ? "0 0 0 4px rgba(0,0,0,.12)" : "0 0 0 4px rgba(255,255,255,.12)";
+    }
+  }
+
+  function applyTeamThemes() {
+    const left = getThemeForSide("red");
+    const right = getThemeForSide("black");
+    updateThemePicker("red", left);
+    updateThemePicker("black", right);
+    applyThemeToPanel("red", "redTeamPanel", redTeamLabel, redDot);
+    applyThemeToPanel("black", "blackTeamPanel", blackTeamLabel, blackDot);
+  }
+
+  function changeTheme(side, value) {
+    state.teamColors = { ...DEFAULT_TEAM_COLORS, ...(state.teamColors || {}) };
+    const other = side === "red" ? "black" : "red";
+    state.teamColors[side] = value;
+    if (state.teamColors[other] === value) {
+      state.teamColors[other] = Object.keys(TEAM_THEMES).find(k => k !== value) || DEFAULT_TEAM_COLORS[other];
+    }
+    saveState();
+    applyTeamThemes();
   }
 
   // ---------- PARSER ----------
@@ -126,12 +229,6 @@
   function hasAny(s, arr) {
     return arr.some((x) => s.includes(x));
   }
-
-  function dbgChars(label, s) {
-  const arr = Array.from(s);
-  const hex = arr.map((ch) => "U+" + ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"));
-  console.log(label, JSON.stringify(s), hex.join(" "));
-}
 
   function parsePlayerLine(line, pos) {
     // Fora: ❌, 🚑, ⁉️, 🟥
@@ -467,6 +564,7 @@
 
     bindCheckboxes();
     updateSwapButtonState();
+    applyTeamThemes();
   }
 
   function renderAll() {
@@ -548,42 +646,6 @@
     return order.map((pos) => ({ pos, title: labels[pos], names: map[pos] }));
   }
 
-  function fitText(ctx, text, maxWidth, startSize, weight) {
-    let size = startSize;
-    while (size > 10) {
-      ctx.font = `${weight} ${size}px Arial`;
-      if (ctx.measureText(text).width <= maxWidth) return size;
-      size -= 1;
-    }
-    return size;
-  }
-
-  function downloadCanvasPNG(canvas, filename) {
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-    }, "image/png");
-  }
-
-  // desenha retângulo com cantos arredondados
-  function roundRect(ctx, x, y, w, h, r) {
-    const rr = Math.min(r, w / 2, h / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rr, y);
-    ctx.arcTo(x + w, y,     x + w, y + h, rr);
-    ctx.arcTo(x + w, y + h, x,     y + h, rr);
-    ctx.arcTo(x,     y + h, x,     y,     rr);
-    ctx.arcTo(x,     y,     x + w, y,     rr);
-    ctx.closePath();
-  }
-
   function generateTeamsImage() {
     if (!state.players || state.players.length === 0) {
       setHint("Faça o sorteio antes de gerar a imagem.");
@@ -603,6 +665,8 @@
 
     // ── paleta ─────────────────────────────────────────────
     const GOLD      = "#f5c518";
+    const leftTheme = getThemeForSide("red");
+    const rightTheme = getThemeForSide("black");
     const INK       = "#111111";
     const INK_MUTED = "rgba(0,0,0,0.50)";
     const RED       = "#9b1818";
@@ -617,7 +681,7 @@
     const CH = H - CP * 2;
 
     // fundo amarelo
-    ctx.fillStyle = GOLD;
+    ctx.fillStyle = POSTER_BG;
     ctx.fillRect(0, 0, W, H);
 
     // card branco translúcido
@@ -677,12 +741,10 @@
     ctx.clip();
 
     // time vermelho — metade esquerda
-    ctx.fillStyle = RED;
-    ctx.fillRect(CX, TEAMS_Y, CW / 2, TEAMS_H);
+    drawThemeBlock(ctx, CX, TEAMS_Y, CW / 2, TEAMS_H, leftTheme);
 
-    // time preto — metade direita
-    ctx.fillStyle = BLACK_T;
-    ctx.fillRect(MID_X, TEAMS_Y, CW / 2, TEAMS_H);
+    // time da direita
+    drawThemeBlock(ctx, MID_X, TEAMS_Y, CW / 2, TEAMS_H, rightTheme);
 
     // linha divisória
     ctx.fillStyle = "rgba(0,0,0,0.25)";
@@ -697,12 +759,13 @@
     function drawTeamText(team, x) {
       let cy = TEAMS_Y + 62;
 
-      ctx.fillStyle = WHITE;
+      const theme = team === "red" ? leftTheme : rightTheme;
+      ctx.fillStyle = theme.text;
       ctx.font = "900 40px Arial";
-      ctx.fillText(team === "red" ? "VERMELHO" : "PRETO", x, cy);
+      ctx.fillText(theme.label.toUpperCase(), x, cy);
       cy += 10;
 
-      ctx.fillStyle = "rgba(255,255,255,0.18)";
+      ctx.fillStyle = theme.text === "#111111" ? "rgba(0,0,0,0.18)" : "rgba(255,255,255,0.18)";
       ctx.fillRect(x, cy, halfW, 2);
       cy += 24;
 
@@ -714,13 +777,13 @@
         if (cy > maxY) break;
 
         // label posição
-        ctx.fillStyle = "rgba(255,255,255,0.88)";
+        ctx.fillStyle = theme.accent;
         ctx.font = "900 22px Arial";
         ctx.fillText(sec.title, x, cy);
         cy += 30;
 
         // jogadores
-        ctx.fillStyle = WHITE;
+        ctx.fillStyle = theme.text;
         ctx.font = "600 26px Arial";
         for (const name of sec.names) {
           if (cy > maxY) break;
@@ -797,6 +860,16 @@
     if (btnSwap) btnSwap.addEventListener("click", doToggleTeams);
 
     if (btnImage) btnImage.addEventListener("click", generateTeamsImage);
+    buildThemeMenu("red");
+    buildThemeMenu("black");
+    if (redThemeButton) redThemeButton.addEventListener("click", () => toggleThemeMenu("red"));
+    if (blackThemeButton) blackThemeButton.addEventListener("click", () => toggleThemeMenu("black"));
+    document.addEventListener("click", (event) => {
+      if (!event.target.closest(".theme-picker")) closeThemeMenus();
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") closeThemeMenus();
+    });
   }
 
   function boot() {
@@ -808,6 +881,7 @@
 
     wireEvents();
     renderAll();
+    applyTeamThemes();
   }
 
   boot();
