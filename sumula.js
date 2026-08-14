@@ -9,6 +9,7 @@
   const sumulaText = document.getElementById("sumulaText");
   const btnLoadTeams = document.getElementById("btnLoadTeams");
   const btnGenerate = document.getElementById("btnGenerate");
+  const btnShareSumula = document.getElementById("btnShareSumula");
   const pvLogo = document.getElementById("pvLogo");
   const pvRedTitle = document.getElementById("pvRedTitle");
   const pvBlackTitle = document.getElementById("pvBlackTitle");
@@ -626,7 +627,10 @@
     const logoImg = new Image();
     logoImg.crossOrigin = "anonymous";
 
-    const drawFinal = () => downloadCanvasPNG(canvas, "sumula-tjfa.png");
+    const drawFinal = () => {
+      downloadCanvasPNG(canvas, "sumula-tjfa.png");
+      if (btnShareSumula && navigator.share) btnShareSumula.style.display = "";
+    };
 
     logoImg.onload = () => {
       const maxSize = 130;
@@ -668,6 +672,25 @@
     renderMatch(sumulaText.value || "");
     generateImage();
   });
+
+  if (btnShareSumula) {
+    btnShareSumula.addEventListener("click", () => {
+      if (!navigator.share) return;
+      canvas.toBlob(async (blob) => {
+        if (!blob) return;
+        const file = new File([blob], "sumula-tjfa.png", { type: "image/png" });
+        if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+          setHint("Compartilhamento de imagem não suportado neste navegador.");
+          return;
+        }
+        try {
+          await navigator.share({ files: [file], title: "Súmula TJFA", text: "Confira a súmula do jogo!" });
+        } catch {
+          // usuário cancelou o share
+        }
+      }, "image/png");
+    });
+  }
 
   // ======== BOOT ========
   function boot(){

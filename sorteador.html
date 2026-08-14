@@ -4,18 +4,21 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>TJFA • Sortedor</title>
+  <link rel="icon" href="./logo.png" />
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Barlow:wght@400;600;700;900&display=swap" rel="stylesheet"/>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar__row">
-      <div>
+      <a href="./index.html" class="topbar__brand">
+        <img src="./logo.png" alt="" class="topbar__logo" onerror="this.style.display='none'"/>
         <div class="topbar__title">TJFA • Sortedor</div>
-        <!-- <div class="topbar__subtitle">Mobile-first • HTML/CSS/JS puro</div> -->
-      </div>
+      </a>
       <div class="topbar__links">
+        <button id="btnRules" class="rulesBtn" type="button">ℹ️ Regras</button>
         <a href="./sumula.html" class="pill pill--gold">📋 Súmula</a>
-        <span class="pill pill--gold">v1.1</span>
+        <span class="pill pill--gold">v1.2</span>
       </div>
     </div>
 
@@ -121,7 +124,7 @@
 
       <div class="teams">
         <!-- Vermelho -->
-        <div class="team team--red">
+        <div class="team team--red" id="redTeamPanel">
           <div class="team__header">
             <div class="team__name">
                <span class="dot" id="redDot"></span>
@@ -141,7 +144,7 @@
         </div>
 
         <!-- Preto -->
-        <div class="team team--black">
+        <div class="team team--black" id="blackTeamPanel">
           <div class="team__header">
             <div class="team__name">
               <span class="dot" id="blackDot"></span>
@@ -154,17 +157,62 @@
       </div>
 
       <div class="hint" id="hintArea"></div>
-    
-      <button id="btnImage" class="btn btn--primary" type="button" style="margin-top:10px;">
-        Gerar imagem (WhatsApp)
-      </button>
+
+      <div class="pills" style="margin-top:10px;">
+        <button id="btnImage" class="btn btn--primary" type="button">
+          Gerar imagem (WhatsApp)
+        </button>
+        <button id="btnShare" class="btn btn--ghost" type="button" style="display:none;">
+          📤 Compartilhar imagem
+        </button>
+        <button id="btnCopyLink" class="btn btn--ghost" type="button">
+          🔗 Copiar link do sorteio
+        </button>
+      </div>
 
         <canvas id="shareCanvas" style="display:none;"></canvas>
 
     </section>
 
+    <!-- 4) Histórico -->
+    <section class="card">
+      <div class="section-title">4) Histórico de sorteios</div>
+      <div class="historyList" id="historyList">
+        <div class="historyEmpty">Nenhum sorteio anterior salvo ainda.</div>
+      </div>
+    </section>
+
     <footer class="footer">TJFA • Sortedor • LocalStorage habilitado</footer>
   </main>
+
+  <div class="modalOverlay" id="rulesModal" hidden>
+    <div class="modalBox" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+      <h2 id="rulesTitle">Como funciona o sorteio</h2>
+
+      <h3>1. Elegibilidade</h3>
+      <ul>
+        <li>Entra quem tiver <b>✅</b> ou <b>1/2</b> (confirmado).</li>
+        <li>Não entra quem tiver <b>❌ 🚑 ⁉️ 🟥</b> (fora, machucado, dúvida, suspenso).</li>
+        <li><b>🟨🟨</b> não exclui — se confirmado, entra normalmente.</li>
+      </ul>
+
+      <h3>2. Travamento de time</h3>
+      <ul>
+        <li><b>🔴</b> trava no time vermelho, <b>⚫️</b> trava no time preto.</li>
+        <li>Com os dois emojis juntos, não trava.</li>
+      </ul>
+
+      <h3>3. Balanceamento</h3>
+      <ul>
+        <li>Sorteio por posição (GK/DEF/MID/ATT), não considera nível técnico.</li>
+        <li>Time ímpar sobrando: prioriza quem tem menos travados, depois menos jogadores no total, depois 50/50.</li>
+        <li>Com 2+ goleiros confirmados, cada time recebe pelo menos 1.</li>
+        <li>Jogadores livres da posição são embaralhados e distribuídos entre os times.</li>
+      </ul>
+
+      <button class="btn btn--ghost modalClose" id="btnCloseRules" type="button">Fechar</button>
+    </div>
+  </div>
 
   <div class="bottombar">
     <button id="btnSortBottom" class="btn btn--primary" type="button">Sortear</button>

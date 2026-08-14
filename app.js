@@ -30,7 +30,15 @@
   const btnSwap = document.getElementById("btnSwap");
   const btnUncheck = document.getElementById("btnUncheck");
   const btnImage = document.getElementById("btnImage");
+  const btnShare = document.getElementById("btnShare");
+  const btnCopyLink = document.getElementById("btnCopyLink");
   const shareCanvas = document.getElementById("shareCanvas");
+
+  const btnRules = document.getElementById("btnRules");
+  const btnCloseRules = document.getElementById("btnCloseRules");
+  const rulesModal = document.getElementById("rulesModal");
+
+  const historyList = document.getElementById("historyList");
 
   const redThemeButton = document.getElementById("redThemeButton");
   const blackThemeButton = document.getElementById("blackThemeButton");
@@ -65,9 +73,64 @@
     return a;
   }
 
-  function setHint(text) {
+  function setHint(text, isError) {
     if (!elHint) return;
     elHint.textContent = text || "";
+    elHint.classList.toggle("hint--error", !!isError);
+  }
+
+  // ---------- LINK COMPARTILHÁVEL ----------
+  function toBase64Url(str) {
+    return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function fromBase64Url(str) {
+    let s = str.replace(/-/g, "+").replace(/_/g, "/");
+    while (s.length % 4) s += "=";
+    return atob(s);
+  }
+
+  function encodeStateToParam(players, teamColors) {
+    const payload = {
+      p: players.map((p) => [p.name, p.pos, p.team, p.lockedTeam || null]),
+      c: teamColors,
+    };
+    const utf8 = unescape(encodeURIComponent(JSON.stringify(payload)));
+    return toBase64Url(utf8);
+  }
+
+  function decodeParamToState(param) {
+    const utf8 = fromBase64Url(param);
+    const json = decodeURIComponent(escape(utf8));
+    const payload = JSON.parse(json);
+    const players = (payload.p || []).map((arr) => ({
+      id: uid(),
+      name: arr[0],
+      pos: arr[1],
+      team: arr[2],
+      lockedTeam: arr[3] || null,
+      locked: !!arr[3],
+    }));
+    const teamColors = { ...DEFAULT_TEAM_COLORS, ...(payload.c || {}) };
+    return { players, teamColors };
+  }
+
+  function copyShareLink() {
+    if (!state.players.length) {
+      setHint("Faça o sorteio antes de copiar o link.", true);
+      return;
+    }
+    const param = encodeStateToParam(state.players, state.teamColors);
+    const url = `${location.origin}${location.pathname}?s=${param}`;
+
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard
+        .writeText(url)
+        .then(() => setHint("Link do sorteio copiado! Cole no WhatsApp e envie."))
+        .catch(() => window.prompt("Copie o link do sorteio:", url));
+    } else {
+      window.prompt("Copie o link do sorteio:", url);
+    }
   }
 
   function saveState() {
@@ -600,7 +663,7 @@
   function doToggleTeams() {
     const ids = Array.from(state.selectedIds);
     if (!(ids.length === 1 || ids.length === 2)) {
-      alert("Selecione 1 ou 2 jogadores livres para trocar de time.");
+      setHint("Selecione 1 ou 2 jogadores livres para trocar de time.", true);
       return;
     }
 
@@ -625,7 +688,7 @@
       state.players = [];
       saveState();
       renderAll();
-      alert("Não encontrei jogadores elegíveis. Verifique ✅ (ou 1/2) e as seções por posição.");
+      setHint("Não encontrei jogadores elegíveis. Verifique ✅ (ou 1/2) e as seções por posição.", true);
       return;
     }
 
@@ -634,7 +697,88 @@
 
     uncheckAll();
     saveState();
+    saveToHistory();
     renderAll();
+    renderHistory();
+    if (btnShare) btnShare.style.display = "none";
+  }
+
+  // ---------- HISTÓRICO ----------
+  const HISTORY_KEY = "tjfa.sortedor.history.v1";
+  const HISTORY_MAX = 5;
+
+  function loadHistory() {
+    try {
+      const raw = localStorage.getItem(HISTORY_KEY);
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveToHistory() {
+    const history = loadHistory();
+    history.unshift({
+      players: state.players,
+      teamColors: state.teamColors,
+      savedAt: new Date().toISOString(),
+    });
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_MAX)));
+  }
+
+  function formatHistoryDate(iso) {
+    try {
+      return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+    } catch {
+      return iso;
+    }
+  }
+
+  function renderHistory() {
+    if (!historyList) return;
+    const history = loadHistory();
+    if (!history.length) {
+      historyList.innerHTML = `<div class="historyEmpty">Nenhum sorteio anterior salvo ainda.</div>`;
+      return;
+    }
+    historyList.innerHTML = history
+      .map((entry, i) => {
+        const total = (entry.players || []).length;
+        const red = (entry.players || []).filter((p) => p.team === "red").length;
+        const black = (entry.players || []).filter((p) => p.team === "black").length;
+        return `
+          <div class="historyItem">
+            <div class="historyItem__info">
+              <b>${formatHistoryDate(entry.savedAt)}</b>
+              ${total} jogadores • 🔴 ${red} x ${black} ⚫️
+            </div>
+            <button type="button" data-restore="${i}">Restaurar</button>
+          </div>
+        `;
+      })
+      .join("");
+
+    historyList.querySelectorAll("button[data-restore]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const idx = Number(btn.getAttribute("data-restore"));
+        restoreFromHistory(idx);
+      });
+    });
+  }
+
+  function restoreFromHistory(idx) {
+    const history = loadHistory();
+    const entry = history[idx];
+    if (!entry) return;
+    state.players = entry.players || [];
+    state.teamColors = { ...DEFAULT_TEAM_COLORS, ...(entry.teamColors || {}) };
+    state.rawText = elRaw ? elRaw.value : state.rawText;
+    uncheckAll();
+    saveState();
+    renderAll();
+    applyTeamThemes();
+    setHint(`Sorteio de ${formatHistoryDate(entry.savedAt)} restaurado.`);
   }
 
   // ---------- IMAGE (WhatsApp) ----------
@@ -819,6 +963,7 @@
     // ── logo ───────────────────────────────────────────────
     function drawMain() {
       downloadCanvasPNG(shareCanvas, "times-tjfa.png");
+      if (btnShare && navigator.share) btnShare.style.display = "";
     }
 
     const logoImg = new Image();
@@ -848,6 +993,23 @@
     logoImg.src = "./logo.png";
   }
 
+  function shareTeamsImage() {
+    if (!shareCanvas || !navigator.share) return;
+    shareCanvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], "times-tjfa.png", { type: "image/png" });
+      if (navigator.canShare && !navigator.canShare({ files: [file] })) {
+        setHint("Compartilhamento de imagem não suportado neste navegador.", true);
+        return;
+      }
+      try {
+        await navigator.share({ files: [file], title: "Times TJFA", text: "Confira os times sorteados!" });
+      } catch {
+        // usuário cancelou o share ou falhou silenciosamente
+      }
+    }, "image/png");
+  }
+
   // ---------- INIT ----------
   function wireEvents() {
     if (btnSortTop) btnSortTop.addEventListener("click", doSort);
@@ -860,6 +1022,13 @@
     if (btnSwap) btnSwap.addEventListener("click", doToggleTeams);
 
     if (btnImage) btnImage.addEventListener("click", generateTeamsImage);
+    if (btnShare) btnShare.addEventListener("click", shareTeamsImage);
+    if (btnCopyLink) btnCopyLink.addEventListener("click", copyShareLink);
+
+    if (btnRules) btnRules.addEventListener("click", () => { if (rulesModal) rulesModal.hidden = false; });
+    if (btnCloseRules) btnCloseRules.addEventListener("click", () => { if (rulesModal) rulesModal.hidden = true; });
+    if (rulesModal) rulesModal.addEventListener("click", (e) => { if (e.target === rulesModal) rulesModal.hidden = true; });
+
     buildThemeMenu("red");
     buildThemeMenu("black");
     if (redThemeButton) redThemeButton.addEventListener("click", () => toggleThemeMenu("red"));
@@ -879,9 +1048,34 @@
       else elRaw.value = "";
     }
 
+    let shareResult = null;
+    const sharedParam = new URLSearchParams(location.search).get("s");
+    if (sharedParam) {
+      try {
+        const shared = decodeParamToState(sharedParam);
+        state.players = shared.players;
+        state.teamColors = shared.teamColors;
+        state.rawText = "";
+        if (elRaw) elRaw.value = "";
+        saveState();
+        saveToHistory();
+        history.replaceState(null, "", location.pathname);
+        shareResult = "loaded";
+      } catch {
+        shareResult = "error";
+      }
+    }
+
     wireEvents();
     renderAll();
     applyTeamThemes();
+    renderHistory();
+
+    if (shareResult === "loaded") {
+      setHint(`🔗 Sorteio carregado do link compartilhado!\nElegíveis: ${state.players.length}`);
+    } else if (shareResult === "error") {
+      setHint("Link de sorteio inválido ou corrompido.", true);
+    }
   }
 
   boot();
