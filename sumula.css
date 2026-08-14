@@ -48,7 +48,7 @@ h1{
 }
 .brandRow{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .brandRow img{width:32px;height:32px;border-radius:50%;object-fit:contain}
-.brandRow a{color:inherit;text-decoration:none;font-size:12px;font-weight:800;letter-spacing:.5px;color:var(--muted)}
+.brandRow a{color:inherit;text-decoration:none;font-size:12px;font-weight:900;letter-spacing:.5px;color:var(--muted)}
 .brandRow a:hover{color:var(--yellow)}
 .muted{color:var(--muted); font-size:13px}
 .btnrow{
