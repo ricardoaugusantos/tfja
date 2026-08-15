@@ -70,7 +70,12 @@
   }
 
   function loadTeamsFromLocalStorage(){
-    const raw = localStorage.getItem(SORT_STORAGE_KEY);
+    let raw = null;
+    try {
+      raw = localStorage.getItem(SORT_STORAGE_KEY);
+    } catch {
+      // Safari/iOS pode bloquear localStorage (modo privado, "Bloquear Todos os Cookies")
+    }
     if (!raw){
       teams = { red:{GK:[],DEF:[],MID:[],ATT:[]}, black:{GK:[],DEF:[],MID:[],ATT:[]}, confirmedCount:0 };
       setHint("Nenhum sorteio encontrado no localStorage. Abra o sorteador, faça o sorteio e volte aqui.");

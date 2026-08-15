@@ -140,7 +140,12 @@
       teamColors: state.teamColors || { ...DEFAULT_TEAM_COLORS },
       savedAt: new Date().toISOString(),
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+    } catch {
+      // Safari/iOS pode bloquear localStorage (modo privado, "Bloquear Todos os Cookies").
+      // Segue sem persistir para não travar o resto da UI (tema, sorteio, etc).
+    }
   }
 
   function loadState() {
@@ -160,7 +165,11 @@
   }
 
   function clearAll() {
-    localStorage.removeItem(STORAGE_KEY);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignora falha de armazenamento (ex.: modo privado no Safari/iOS)
+    }
     state = { rawText: "", players: [], selectedIds: new Set(), teamColors: { ...(state.teamColors || DEFAULT_TEAM_COLORS) } };
     if (elRaw) elRaw.value = "";
     renderAll();
@@ -724,7 +733,11 @@
       teamColors: state.teamColors,
       savedAt: new Date().toISOString(),
     });
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_MAX)));
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(history.slice(0, HISTORY_MAX)));
+    } catch {
+      // ignora falha de armazenamento (ex.: modo privado no Safari/iOS)
+    }
   }
 
   function formatHistoryDate(iso) {
