@@ -897,11 +897,14 @@
     roundRect(ctx, CX, CY, CW, CH, CR);
     ctx.clip();
 
+    // altura do cabeçalho (nome do time) sem listras — listras ficam só atrás da lista de jogadores
+    const TEAM_HEADER_H = 96;
+
     // time vermelho — metade esquerda
-    drawThemeBlock(ctx, CX, TEAMS_Y, CW / 2, TEAMS_H, leftTheme);
+    drawThemeBlock(ctx, CX, TEAMS_Y, CW / 2, TEAMS_H, leftTheme, TEAM_HEADER_H);
 
     // time da direita
-    drawThemeBlock(ctx, MID_X, TEAMS_Y, CW / 2, TEAMS_H, rightTheme);
+    drawThemeBlock(ctx, MID_X, TEAMS_Y, CW / 2, TEAMS_H, rightTheme, TEAM_HEADER_H);
 
     // linha divisória
     ctx.fillStyle = "rgba(0,0,0,0.25)";
@@ -917,7 +920,7 @@
       let cy = TEAMS_Y + 62;
 
       const theme = team === "red" ? leftTheme : rightTheme;
-      ctx.fillStyle = theme.text;
+      ctx.fillStyle = theme.striped ? theme.accent : theme.text;
       ctx.font = "900 40px Arial";
       ctx.fillText(theme.label.toUpperCase(), x, cy);
       cy += 10;

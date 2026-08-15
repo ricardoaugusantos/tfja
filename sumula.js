@@ -388,9 +388,9 @@
     rr(CX, CY, CW, CH, CR);
     ctx.clip();
 
-    // lados com as cores selecionadas
-    drawThemeBlock(ctx, CX, SCORE_Y, CW / 2, SCORE_H, leftTheme);
-    drawThemeBlock(ctx, MID_X, SCORE_Y, CW / 2, SCORE_H, rightTheme);
+    // lados com as cores selecionadas (sem listras aqui — não há lista de jogadores neste bloco)
+    drawThemeBlock(ctx, CX, SCORE_Y, CW / 2, SCORE_H, leftTheme, SCORE_H);
+    drawThemeBlock(ctx, MID_X, SCORE_Y, CW / 2, SCORE_H, rightTheme, SCORE_H);
     // separador dourado central
     ctx.fillStyle = GOLD_DARK;
     ctx.fillRect(MID_X - 2, SCORE_Y, 4, SCORE_H);
@@ -440,8 +440,10 @@
     rr(CX, CY, CW, CH, CR);
     ctx.clip();
 
-    drawThemeBlock(ctx, CX, TEAMS_Y, CW / 2, TEAMS_H, leftTheme);
-    drawThemeBlock(ctx, MID_X, TEAMS_Y, CW / 2, TEAMS_H, rightTheme);
+    // altura do cabeçalho (nome do time) sem listras — listras ficam só atrás da lista de jogadores
+    const TEAM_HEADER_H = 84;
+    drawThemeBlock(ctx, CX, TEAMS_Y, CW / 2, TEAMS_H, leftTheme, TEAM_HEADER_H);
+    drawThemeBlock(ctx, MID_X, TEAMS_Y, CW / 2, TEAMS_H, rightTheme, TEAM_HEADER_H);
     // linha divisória
     ctx.fillStyle = "rgba(0,0,0,0.25)";
     ctx.fillRect(MID_X - 1, TEAMS_Y, 2, TEAMS_H);
@@ -463,7 +465,7 @@
 
       // nome do time
       const theme = teamKey === "red" ? leftTheme : rightTheme;
-      ctx.fillStyle = theme.text;
+      ctx.fillStyle = theme.striped ? theme.accent : theme.text;
       ctx.font = "900 34px Arial";
       ctx.fillText(theme.label.toUpperCase(), x, cy);
       cy += 8;

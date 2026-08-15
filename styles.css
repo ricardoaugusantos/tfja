@@ -56,4 +56,4 @@ a.pill{text-decoration:none;color:inherit;cursor:pointer}
 .theme-option:hover,.theme-option:focus-visible{background:rgba(245,197,66,.12);outline:none}
 .theme-option[aria-selected="true"]{background:rgba(245,197,66,.18);box-shadow:inset 0 0 0 1px rgba(245,197,66,.38)}
 .theme-option__text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-@media(max-width:420px){.theme-picker__menu{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);max-height:min(70vh,420px)}.theme-picker.is-open::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:39}}
+@media(max-width:420px),(pointer:coarse){.theme-picker__menu{position:fixed;left:16px;right:16px;top:50%;transform:translateY(-50%);max-height:min(70vh,420px)}.theme-picker.is-open::before{content:"";position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:39}}

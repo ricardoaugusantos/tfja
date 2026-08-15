@@ -27,20 +27,23 @@
     return `linear-gradient(90deg, ${theme.primary} 0%, ${theme.primary} 62%, ${theme.secondary} 62%, ${theme.secondary} 70%, ${theme.primary} 70%, ${theme.primary} 78%, ${theme.secondary} 78%, ${theme.secondary} 86%, ${theme.primary} 86%, ${theme.primary} 100%)`;
   }
 
-  function drawThemeBlock(ctx, x, y, w, h, theme) {
+  function drawThemeBlock(ctx, x, y, w, h, theme, headerH = 0) {
     ctx.fillStyle = theme.primary;
     ctx.fillRect(x, y, w, h);
     if (!theme.striped || !theme.secondary) return;
+    const stripeY = y + Math.min(headerH, h);
+    const stripeH = h - Math.min(headerH, h);
+    if (stripeH <= 0) return;
     const start = x + w * 0.62;
     const stripe = w * 0.075;
     const gap = w * 0.045;
     let cur = start;
     while (cur < x + w) {
       ctx.fillStyle = theme.secondary;
-      ctx.fillRect(cur, y, Math.min(stripe, x + w - cur), h);
+      ctx.fillRect(cur, stripeY, Math.min(stripe, x + w - cur), stripeH);
       cur += stripe;
       ctx.fillStyle = theme.primary;
-      ctx.fillRect(cur, y, Math.min(gap, x + w - cur), h);
+      ctx.fillRect(cur, stripeY, Math.min(gap, x + w - cur), stripeH);
       cur += gap;
     }
   }
