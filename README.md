@@ -143,7 +143,7 @@ Exposto em `window.TJFA`, é importado (via `<script>`, não módulo ES) tanto p
 ./deploy.sh            # sobe pra valer
 ./deploy.sh --dry-run  # simula o sync, sem alterar nada
 ```
-Faz `aws s3 sync` da pasta do projeto para o bucket `tjfa-separador-times` (com `--delete`, ou seja, remove do bucket o que não existe mais localmente), excluindo `.git/`, `.github/`, `.claude/`, `README.md`, `deploy.sh` e `commit-push.sh`. Depois cria uma invalidação no CloudFront (`E1J2ZQSTRGIFYP`) para `/*` e aguarda a propagação terminar. Requer AWS CLI configurado com permissão nesse bucket/distribuição.
+Faz `aws s3 sync` da pasta do projeto para o bucket `tjfa-separador-times` (com `--delete`, ou seja, remove do bucket o que não existe mais localmente), excluindo `.git/`, `.github/`, `.claude/`, qualquer `*.md` (README, CHANGELOG, REGRAS_SORTEIO etc.), `deploy.sh` e `commit-push.sh` — no bucket só vai o que é funcional pro site (HTML/CSS/JS/imagens). Depois cria uma invalidação no CloudFront (`E1J2ZQSTRGIFYP`) para `/*` e aguarda a propagação terminar. Requer AWS CLI configurado com permissão nesse bucket/distribuição.
 
 ### `commit-push.sh` — publica no GitHub
 ```bash

@@ -20,7 +20,7 @@ aws s3 sync . s3://$BUCKET --delete $DRY_RUN_FLAG \
 --exclude ".git/*" \
 --exclude ".github/*" \
 --exclude ".claude/*" \
---exclude "README.md" \
+--exclude "*.md" \
 --exclude "deploy.sh" \
 --exclude "commit-push.sh"
 
