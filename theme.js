@@ -6,11 +6,11 @@
   const DEFAULT_TEAM_COLORS = { red: "red", black: "black" };
 
   const TEAM_THEMES = {
-    black: { key: "black", label: "Preto", primary: "#0E0E10", secondary: null, text: "#FFFFFF", accent: "#F5C518", dot: "#D7D7D7", striped: false },
-    red: { key: "red", label: "Vermelho", primary: "#B31317", secondary: null, text: "#FFFFFF", accent: "#F5C518", dot: "#FF4D4D", striped: false },
-    white: { key: "white", label: "Branco", primary: "#F4F1E8", secondary: null, text: "#111111", accent: "#C9970A", dot: "#FFFFFF", striped: false },
-    yellow: { key: "yellow", label: "Amarelo", primary: "#F5C518", secondary: null, text: "#111111", accent: "#111111", dot: "#F5C518", striped: false },
-    blueYellow: { key: "blueYellow", label: "Azul e Amarelo", primary: "#123E91", secondary: "#F5C518", text: "#FFFFFF", accent: "#F5C518", dot: "#123E91", striped: true },
+    black: { key: "black", label: "Preto", primary: "#0E0E10", secondary: null, text: "#FFFFFF", accent: "#F5C518", dot: "#D7D7D7", striped: false, emoji: "⚫" },
+    red: { key: "red", label: "Vermelho", primary: "#B31317", secondary: null, text: "#FFFFFF", accent: "#F5C518", dot: "#FF4D4D", striped: false, emoji: "🔴" },
+    white: { key: "white", label: "Branco", primary: "#F4F1E8", secondary: null, text: "#111111", accent: "#C9970A", dot: "#FFFFFF", striped: false, emoji: "⚪" },
+    yellow: { key: "yellow", label: "Amarelo", primary: "#F5C518", secondary: null, text: "#111111", accent: "#111111", dot: "#F5C518", striped: false, emoji: "🟡" },
+    blueYellow: { key: "blueYellow", label: "Azul e Amarelo", primary: "#123E91", secondary: "#F5C518", text: "#FFFFFF", accent: "#F5C518", dot: "#123E91", striped: true, emoji: "🔵" },
   };
 
   function getThemeByKey(key) {

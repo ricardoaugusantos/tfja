@@ -944,7 +944,7 @@
 
         // jogadores
         ctx.fillStyle = theme.text;
-        ctx.font = "600 26px Arial";
+        ctx.font = "700 26px Arial";
         for (const name of sec.names) {
           if (cy > maxY) break;
           ctx.fillText("• " + name, x, cy);

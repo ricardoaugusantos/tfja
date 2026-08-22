@@ -163,11 +163,14 @@
     const fullText = lines.join(" ")
       .replace(/[️‍​‌‎‏]/g, "");
 
-    // tenta várias variações:
-    // 🔴2x2⚫  /  🔴 2 X 2 ⚫  /  🔴2x2⚫️  /  🔴2X0⚫
+    // tenta várias variações, usando o emoji real de cada time selecionado
+    // (🔴/⚫ por padrão, mas também 🟡/🔵/⚪ conforme a cor escolhida no sorteio)
+    const leftEmoji = getThemeForSide("red").emoji;
+    const rightEmoji = getThemeForSide("black").emoji;
     const scorePatterns = [
-      /🔴\s*(\d+)\s*[xX]\s*(\d+)\s*⚫/,   // com emojis
-      /(\d+)\s*[xX]\s*(\d+)/,              // fallback: só números (ex: "JOGO 01: 2x0")
+      new RegExp(`${leftEmoji}\\s*(\\d+)\\s*[xX]\\s*(\\d+)\\s*${rightEmoji}`),
+      /🔴\s*(\d+)\s*[xX]\s*(\d+)\s*⚫/,     // fallback: emojis padrão vermelho/preto
+      /(\d+)\s*[xX]\s*(\d+)/,                // fallback: só números (ex: "JOGO 01: 2x0")
     ];
 
     for (const pat of scorePatterns) {
@@ -184,6 +187,11 @@
   function parseGoalsAndCards(text){
     const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
 
+    // emoji real de cada time (conforme a cor escolhida no sorteio), com fallback pro padrão vermelho/preto
+    const leftEmoji = getThemeForSide("red").emoji || "🔴";
+    const rightEmoji = getThemeForSide("black").emoji || "⚫";
+    const knownEmojis = ["🔴","⚫","🟡","🔵","⚪"];
+
     // contexto: seção atual
     let inGoals = false;
     let inCards = false;
@@ -199,8 +207,8 @@
       if (/^CART(Õ|O)ES?:/i.test(line)) { inCards = true; inGoals = false; currentTeam = null; continue; }
 
       if (inGoals){
-        if (line.includes("🔴")) { currentTeam = "red"; continue; }
-        if (line.includes("⚫")) { currentTeam = "black"; continue; }
+        if (line.includes(leftEmoji)) { currentTeam = "red"; continue; }
+        if (line.includes(rightEmoji)) { currentTeam = "black"; continue; }
 
         if (line.includes("⚽")){
           // ex:
@@ -241,16 +249,14 @@
         const isRed = line.includes("🟥");
         if (!isYellow && !isRed) continue;
 
-        const team = line.includes("🔴") ? "🔴" : (line.includes("⚫") ? "⚫️" : "");
+        const team = line.includes(leftEmoji) ? leftEmoji : (line.includes(rightEmoji) ? rightEmoji : "");
         // remove emojis e deixa nome
         let name = line
           .replaceAll("🟨","")
           .replaceAll("🟥","")
-          .replaceAll("🔴","")
-          .replaceAll("⚫️","")
-          .replaceAll("⚫","")
-          .replaceAll("🚫","")
-          .trim();
+          .replaceAll("🚫","");
+        for (const em of knownEmojis) name = name.replaceAll(em, "");
+        name = name.trim();
 
         // se ficou vazio, ignora
         if (!name) continue;
@@ -488,7 +494,7 @@
 
         // nomes
         ctx.fillStyle = theme.text;
-        ctx.font = "600 22px Arial";
+        ctx.font = "700 22px Arial";
         for (const name of arr){
           if (cy > maxY) break;
           ctx.fillText("• " + name, x, cy);
