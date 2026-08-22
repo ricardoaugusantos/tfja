@@ -31,7 +31,7 @@
     { name: "Vinicius", pos: "DEF" },
     { name: "Vitinho", pos: "DEF" },
     { name: "Wendell", pos: "DEF" },
-    { name: "Alex", pos: "DEF" },
+    { name: "Alex", pos: "DEF" }, // avulso hoje, mas fica fixo a partir de setembro/2026
 
     { name: "Alex Bahia", pos: "MID" },
     { name: "Beiço", pos: "MID" },
@@ -49,8 +49,7 @@
     { name: "Yuki", pos: "MID" },
     { name: "Wendel", pos: "MID" },
     { name: "Darlan", pos: "MID" },
-    { name: "Caio", pos: "MID" },
-    { name: "Murilo", pos: "MID" },
+    // Caio (A) e Murilo (A) são avulsos (não são fixos do time) — ficam de fora do dicionário.
 
     { name: "Anderson", pos: "ATT" },
     { name: "Bruninho", pos: "ATT" },
@@ -61,7 +60,7 @@
     { name: "Pablo", pos: "ATT" },
     { name: "Pé", pos: "ATT" },
     { name: "Shaqiri", pos: "ATT" },
-    { name: "Bruno Kelvin", pos: "ATT" },
+    { name: "Bruno Kelvin", pos: "ATT" }, // avulso hoje, mas fica fixo a partir de setembro/2026
   ];
 
   function normalize(s) {

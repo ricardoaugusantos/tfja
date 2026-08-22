@@ -408,11 +408,13 @@
     const scoreRed   = header.score ? String(header.score.red)   : "-";
     const scoreBlack = header.score ? String(header.score.black) : "-";
 
-    // label time vermelho
-    ctx.fillStyle = "rgba(255,255,255,0.65)";
+    // label time vermelho (cor de contraste do próprio tema, com leve transparência p/ hierarquia)
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = leftTheme.text;
     ctx.font = "700 22px Arial";
     ctx.textAlign = "center";
     ctx.fillText(leftTheme.label.toUpperCase(), CX + CW / 4, SCORE_Y + 30);
+    ctx.globalAlpha = 1;
 
     // número vermelho
     ctx.fillStyle = leftTheme.text;
@@ -420,19 +422,30 @@
     ctx.fillText(scoreRed, CX + CW / 4, SCORE_Y + 88);
 
     // label time preto
-    ctx.fillStyle = "rgba(255,255,255,0.65)";
+    ctx.globalAlpha = 0.75;
+    ctx.fillStyle = rightTheme.text;
     ctx.font = "700 22px Arial";
     ctx.fillText(rightTheme.label.toUpperCase(), CX + CW * 3 / 4, SCORE_Y + 30);
+    ctx.globalAlpha = 1;
 
     // número preto
     ctx.fillStyle = rightTheme.text;
     ctx.font = "900 62px Arial";
     ctx.fillText(scoreBlack, CX + CW * 3 / 4, SCORE_Y + 88);
 
-    // × central
-    ctx.fillStyle = GOLD;
-    ctx.font = "900 36px Arial";
-    ctx.fillText("×", MID_X, SCORE_Y + 66);
+    // × central — selo de fundo neutro garante contraste com qualquer combinação de cores
+    const xBadgeR = 26;
+    const xBadgeCY = SCORE_Y + 58;
+    ctx.beginPath();
+    ctx.arc(MID_X, xBadgeCY, xBadgeR, 0, Math.PI * 2);
+    ctx.fillStyle = INK;
+    ctx.fill();
+    ctx.strokeStyle = GOLD_DARK;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = WHITE;
+    ctx.font = "900 30px Arial";
+    ctx.fillText("×", MID_X, xBadgeCY + 10);
     ctx.textAlign = "left";
 
     // ── times ─────────────────────────────────────────────
@@ -481,26 +494,52 @@
       ctx.fillRect(x, cy, CW / 2 - IN * 2, 2);
       cy += 22;
 
-      for (const pos of order){
+      const startY = cy;
+      const posList = order.filter((pos) => teams[teamKey][pos] && teams[teamKey][pos].length);
+      const totalPlayers = posList.reduce((n, pos) => n + teams[teamKey][pos].length, 0);
+
+      // fonte/linha encolhem automaticamente se a lista não couber no espaço disponível
+      const BASE = { labelSize: 19, labelAdv: 26, nameSize: 22, lineH: 27, gap: 4 };
+      const required = posList.length * (BASE.labelAdv + BASE.gap) + totalPlayers * BASE.lineH;
+      const available = maxY - startY;
+      const scale = Math.max(0.62, Math.min(1, available / Math.max(required, 1)));
+      const labelSize = Math.round(BASE.labelSize * scale);
+      const labelAdv = Math.round(BASE.labelAdv * scale);
+      const nameSize = Math.round(BASE.nameSize * scale);
+      const lineH = Math.round(BASE.lineH * scale);
+      const gap = Math.round(BASE.gap * scale);
+
+      let drawn = 0;
+      let truncated = false;
+
+      outer:
+      for (const pos of posList){
         const arr = teams[teamKey][pos];
-        if (!arr || !arr.length) continue;
-        if (cy > maxY) break;
+        if (cy > maxY) { truncated = true; break; }
 
         // label posição
         ctx.fillStyle = theme.accent;
-        ctx.font = "900 19px Arial";
+        ctx.font = `900 ${labelSize}px Arial`;
         ctx.fillText(posLabels[pos], x, cy);
-        cy += 26;
+        cy += labelAdv;
 
         // nomes
         ctx.fillStyle = theme.text;
-        ctx.font = "700 22px Arial";
+        ctx.font = `900 ${nameSize}px Arial`;
         for (const name of arr){
-          if (cy > maxY) break;
+          if (cy > maxY) { truncated = true; break outer; }
           ctx.fillText("• " + name, x, cy);
-          cy += 27;
+          cy += lineH;
+          drawn++;
         }
-        cy += 4;
+        cy += gap;
+      }
+
+      if (truncated) {
+        const remaining = totalPlayers - drawn;
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 17px Arial";
+        ctx.fillText(`+ ${remaining} jogador${remaining === 1 ? "" : "es"}`, x, Math.min(cy, maxY + 16));
       }
 
       ctx.restore();

@@ -993,28 +993,52 @@
       ctx.fillRect(x, cy, halfW, 2);
       cy += 24;
 
-      const sections = groupTeam(state.players, team);
+      const startY = cy;
       const maxY = TEAMS_B - 30;
+      const sections = groupTeam(state.players, team).filter((s) => s.names.length);
+      const totalPlayers = sections.reduce((n, s) => n + s.names.length, 0);
 
+      // fonte/linha encolhem automaticamente se a lista não couber no espaço disponível
+      const BASE = { labelSize: 22, labelAdv: 30, nameSize: 26, lineH: 32, gap: 6 };
+      const required = sections.length * (BASE.labelAdv + BASE.gap) + totalPlayers * BASE.lineH;
+      const available = maxY - startY;
+      const scale = Math.max(0.62, Math.min(1, available / Math.max(required, 1)));
+      const labelSize = Math.round(BASE.labelSize * scale);
+      const labelAdv = Math.round(BASE.labelAdv * scale);
+      const nameSize = Math.round(BASE.nameSize * scale);
+      const lineH = Math.round(BASE.lineH * scale);
+      const gap = Math.round(BASE.gap * scale);
+
+      let drawn = 0;
+      let truncated = false;
+
+      outer:
       for (const sec of sections) {
-        if (!sec.names.length) continue;
-        if (cy > maxY) break;
+        if (cy > maxY) { truncated = true; break; }
 
         // label posição
         ctx.fillStyle = theme.accent;
-        ctx.font = "900 22px Arial";
+        ctx.font = `900 ${labelSize}px Arial`;
         ctx.fillText(sec.title, x, cy);
-        cy += 30;
+        cy += labelAdv;
 
         // jogadores
         ctx.fillStyle = theme.text;
-        ctx.font = "700 26px Arial";
+        ctx.font = `900 ${nameSize}px Arial`;
         for (const name of sec.names) {
-          if (cy > maxY) break;
+          if (cy > maxY) { truncated = true; break outer; }
           ctx.fillText("• " + name, x, cy);
-          cy += 32;
+          cy += lineH;
+          drawn++;
         }
-        cy += 6;
+        cy += gap;
+      }
+
+      if (truncated) {
+        const remaining = totalPlayers - drawn;
+        ctx.fillStyle = theme.text;
+        ctx.font = "700 20px Arial";
+        ctx.fillText(`+ ${remaining} jogador${remaining === 1 ? "" : "es"}`, x, Math.min(cy, maxY + 20));
       }
     }
 

@@ -1,6 +1,6 @@
 # TJFA — TamoJunto Futebol & Amizade
 
-Site estático (HTML/CSS/JS puro, sem build) com duas ferramentas para organizar o racha do TJFA:
+Site estático (HTML/CSS/JS puro, sem build) com duas ferramentas para organizar o jogo do TJFA:
 
 1. **Sorteador de Times** — cola a lista de presença (copiada do WhatsApp), separa jogadores confirmados por posição e sorteia dois times equilibrados.
 2. **Gerador de Súmula** — cola o texto da súmula (gols, cartões, placar) e gera uma imagem PNG pronta pra postar no grupo.
@@ -16,7 +16,8 @@ Acesse `index.html` para o menu inicial, que leva para `sorteador.html` e `sumul
 | `index.html` | Tela de abertura (logo, menu com os dois atalhos) |
 | `sorteador.html` | Tela do sorteio de times |
 | `sumula.html` | Tela de geração da súmula |
-| `app.js` | Lógica do sorteador: parse da lista, separação por posição, sorteio, troca manual de jogadores, geração da imagem da escalação |
+| `app.js` | Lógica do sorteador: parse da lista, separação por posição, sorteio, troca manual de jogadores, geração da imagem da escalação, histórico e link compartilhável do sorteio |
+| `players.js` | Dicionário de jogadores fixos (nome + posição → ID estável) usado para encurtar o link compartilhável do sorteio |
 | `sumula.js` | Lógica da súmula: parse de gols/cartões/placar, carrega os times salvos pelo sorteador, gera a imagem da súmula |
 | `theme.js` | Módulo compartilhado (`window.TJFA`): paleta de cores dos times, chave do `localStorage`, helpers de desenho no `<canvas>` |
 | `styles.css` | Estilos da tela do sorteador |
@@ -89,6 +90,19 @@ Lista, em acordeões por posição, todos os jogadores que passaram nas regras a
 ### Persistência
 Tudo (`rawText`, `players`, `teamColors`) é salvo em `localStorage` sob a chave `tjfa.sortedor.v1` (constante `STORAGE_KEY` em `theme.js`). É esse mesmo storage que a tela de Súmula lê para saber quem está em cada time.
 
+### Histórico de sorteios
+Cada sorteio (`doSort`) também salva uma cópia em `localStorage` sob a chave `tjfa.sortedor.history.v1`, mantendo os últimos 5. A seção "4) Histórico de sorteios" lista essas cópias com data/hora e um botão "Restaurar" para voltar a qualquer uma delas.
+
+### Link compartilhável do sorteio
+O botão "🔗 Copiar link do sorteio" (`copyShareLink`) serializa `state.players`/`state.teamColors` num parâmetro de URL (`?s=...`), sem depender de nenhum backend/banco de dados:
+
+- **Dicionário de jogadores** (`players.js`): cada jogador fixo do grupo tem um ID estável (a posição dele no array `ROSTER`, indexado por nome + posição). Ao gerar o link, jogadores encontrados no dicionário viram só um número; quem não está no dicionário (visitante, jogador novo) continua indo com o nome por extenso. **Regra importante:** o array só pode crescer — nunca reordenar ou remover uma entrada existente, senão um link já compartilhado passa a apontar pro jogador errado.
+- **Compressão gzip** (`CompressionStream`/`DecompressionStream`, nativos do navegador): comprime o JSON antes de codificar em base64url. Se o navegador não suportar, cai automaticamente para o formato sem compressão — nunca quebra a geração do link.
+- **Compatibilidade**: o parâmetro tem um prefixo (`1.` = comprimido, `0.` = não comprimido); links gerados antes dessa mudança (sem prefixo) ainda são lidos por um caminho de compatibilidade (`legacyDecodeToJson`).
+- **Feature flags** (`FEATURES` em `app.js`): `shareLink` liga/desliga o botão e a geração do link; `useRosterIds` liga/desliga só o uso do dicionário (sem desligar o link em si). As duas são só sobre a URL — nunca alteram `parsePlayerLine`/`assignTeams` nem o resultado do sorteio.
+
+Quem abre um link compartilhado (`?s=...`) tem o sorteio carregado automaticamente no `boot()`, salvo no `localStorage` local e adicionado ao próprio histórico.
+
 ---
 
 ## 2) Gerador de Súmula (`sumula.html` + `sumula.js`)
@@ -101,9 +115,11 @@ Um `<textarea>` recebe o texto da súmula (também no padrão colado do grupo), 
 
 **Cabeçalho** (`parseHeader`) — título, 2 linhas de metadados (nome da copa/data, "JOGO 01: 🔴2x2⚫️") e o placar. Se a primeira linha contiver "súmula", ela vira o título e passa por uma normalização: a palavra "FUTEBOL" é trocada por "TJFA" (ex.: "Súmula Futebol" → "SÚMULA TJFA"). O placar é lido com regex tolerante a variações (`🔴2x2⚫`, `🔴 2 X 2 ⚫`, ou só `2x2` como fallback).
 
-**Gols** (`parseGoalsAndCards`) — dentro da seção que começa com uma linha `GOLS:`, cada linha com 🔴 ou ⚫ define o time corrente; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra` — o parser extrai o nome, a assistência (se houver) e marca gol contra.
+**Gols** (`parseGoalsAndCards`) — dentro da seção que começa com uma linha `GOLS:`, cada linha com o emoji do time corrente define de quem é o gol; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra` — o parser extrai o nome, a assistência (se houver) e marca gol contra.
 
-**Cartões** — dentro da seção `CARTÕES:`, linhas com 🟨 (amarelo) ou 🟥 (vermelho) junto de 🔴/⚫ e o nome do jogador. Linhas com 🚫 sem nome são ignoradas.
+**Cartões** — dentro da seção `CARTÕES:`, linhas com 🟨 (amarelo) ou 🟥 (vermelho) junto do emoji do time e o nome do jogador. Linhas com 🚫 sem nome são ignoradas.
+
+Importante: o emoji de time usado no cabeçalho/gols/cartões **não é fixo em 🔴/⚫** — o parser usa o emoji real da cor escolhida para cada lado no sorteador (🔴 Vermelho, ⚫ Preto, ⚪ Branco, 🟡 Amarelo, 🔵 Azul e Amarelo), com 🔴/⚫ como fallback caso o time não tenha sido identificado.
 
 ### Preview e imagem
 O resultado é renderizado ao vivo num card de preview (`#preview`) com a mesma identidade visual (cores) escolhida no sorteador, e o botão "Gerar imagem (WhatsApp)" desenha esse card num `<canvas>` e baixa como PNG.
@@ -114,7 +130,7 @@ O resultado é renderizado ao vivo num card de preview (`#preview`) com a mesma 
 
 Exposto em `window.TJFA`, é importado (via `<script>`, não módulo ES) tanto por `app.js` quanto por `sumula.js`. Contém:
 - `STORAGE_KEY` / `LOGO_PATH` / `POSTER_BG`: constantes compartilhadas;
-- `TEAM_THEMES`: paleta de cada cor de time (preto, vermelho, branco, amarelo, azul-e-amarelo listrado), com cor primária/secundária, cor de texto e cor de destaque;
+- `TEAM_THEMES`: paleta de cada cor de time (preto, vermelho, branco, amarelo, azul-e-amarelo listrado), com cor primária/secundária, cor de texto, cor de destaque e o emoji que representa o time (usado pela súmula para reconhecer placar/gols/cartões na cor certa);
 - `getThemeForSide`, `themeCss`, `drawThemeBlock`: resolvem o tema de cada lado e sabem desenhá-lo tanto em CSS (`background`) quanto em `<canvas>` (inclusive o padrão listrado do "Azul e Amarelo");
 - `fitText`, `roundRect`, `downloadCanvasPNG`: helpers genéricos de desenho/exportação de canvas.
 
@@ -127,7 +143,7 @@ Exposto em `window.TJFA`, é importado (via `<script>`, não módulo ES) tanto p
 ./deploy.sh            # sobe pra valer
 ./deploy.sh --dry-run  # simula o sync, sem alterar nada
 ```
-Faz `aws s3 sync` da pasta do projeto para o bucket `tjfa-separador-times` (com `--delete`, ou seja, remove do bucket o que não existe mais localmente), excluindo `.git/`, `.github/`, `README.md`, `deploy.sh` e `commit-push.sh`. Depois cria uma invalidação no CloudFront (`E1J2ZQSTRGIFYP`) para `/*` e aguarda a propagação terminar. Requer AWS CLI configurado com permissão nesse bucket/distribuição.
+Faz `aws s3 sync` da pasta do projeto para o bucket `tjfa-separador-times` (com `--delete`, ou seja, remove do bucket o que não existe mais localmente), excluindo `.git/`, `.github/`, `.claude/`, `README.md`, `deploy.sh` e `commit-push.sh`. Depois cria uma invalidação no CloudFront (`E1J2ZQSTRGIFYP`) para `/*` e aguarda a propagação terminar. Requer AWS CLI configurado com permissão nesse bucket/distribuição.
 
 ### `commit-push.sh` — publica no GitHub
 ```bash

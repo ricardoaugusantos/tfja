@@ -1,0 +1,52 @@
+# Changelog — TJFA Sortedor/Súmula
+
+Todas as mudanças notáveis do projeto ficam registradas aqui. O número de versão aparece no rodapé/topo de `index.html`, `sorteador.html` e `sumula.html`.
+
+## [1.5] - 2026-08-22
+
+### Adicionado
+- Link de sorteio bem mais curto: dicionário de jogadores fixos (`players.js`, nome+posição → ID estável) substitui o nome por um número quando o jogador é conhecido, com fallback pro nome por extenso quando não é.
+- Compressão gzip nativa do navegador (`CompressionStream`/`DecompressionStream`) na geração do link, com fallback automático para quem não suporta.
+- Feature flags (`FEATURES.shareLink`, `FEATURES.useRosterIds` em `app.js`) para desligar rapidamente a geração de link ou o uso do dicionário, sem tocar na lógica do sorteio.
+- Fonte adaptativa nas listas de jogadores da escalação e da súmula: encolhe automaticamente quando a lista é grande; se ainda assim não couber, mostra "+N jogadores" em vez de cortar sem avisar.
+
+### Corrigido
+- Nomes dos jogadores em negrito real (peso 900) na escalação, na súmula e no preview ao vivo da súmula — peso anterior (600/700) ficava fino demais, principalmente em fundo claro (Amarelo/Branco).
+- Nome do time no placar da súmula usava uma cor branca fixa, quase ilegível em fundo Branco/Amarelo — agora usa a cor de contraste do próprio tema.
+- "×" central do placar da súmula (`AMARELO 2 × 2 AZUL`) ficava imperceptível quando um dos times era Amarelo (mesma cor do fundo) — agora tem um selo de fundo escuro com borda dourada por trás, sempre legível.
+
+## [1.4] - 2026-08-21
+
+### Corrigido
+- Súmula reconhece a cor real de cada time (🟡 Amarelo, 🔵 Azul e Amarelo, ⚪ Branco), não só 🔴/⚫ — antes o parser de placar/gols/cartões ignorava qualquer combinação de cor diferente de vermelho/preto.
+- Nomes dos jogadores em negrito nas imagens geradas (primeira correção, peso 700 — depois refinado pra 900 na v1.5).
+
+## [1.3] - 2026-08-15
+
+### Corrigido
+- Seletor de cor dos times travando no iPhone (Safari e Chrome): chamadas de `localStorage` sem tratamento quebravam a troca de cor silenciosamente quando o armazenamento estava bloqueado (modo privado, "Bloquear Todos os Cookies").
+- Menu de seleção de cor aparecia minúsculo quando o navegador estava em "Site para computador" — o CSS agora detecta dispositivo touch (`pointer: coarse`) em vez de depender da largura da tela.
+- Listras do tema "Azul e Amarelo" ficavam também atrás do nome do time — agora ficam restritas só à área da lista de jogadores.
+
+## [1.2] - 2026-08-14
+
+### Adicionado
+- Identidade visual unificada com a home (paleta dourado/escuro, tipografia Bebas Neue + Barlow) em todas as telas.
+- Histórico dos últimos 5 sorteios, com botão para restaurar qualquer um deles.
+- Link compartilhável do sorteio (primeira versão, sem dicionário/compressão ainda).
+- Compartilhamento nativo de imagem via Web Share API.
+- Modal de regras do sorteio dentro do próprio app.
+
+### Corrigido
+- Nome e cor do time errados na Etapa 3 (bug de `id` ausente no HTML impedia a troca de cor de refletir na tela).
+- Contraste dos nomes dos jogadores em times com tema claro (Branco/Amarelo) — texto quase invisível.
+- `font-weight` normalizado para os pesos realmente carregados da fonte Barlow (400/600/700/900) em vez de valores como 800/850/950.
+- Pasta `.claude/` excluída do deploy para o S3 (config local, não é conteúdo do site).
+
+## [1.1] - 2026-08-13
+
+Marco de versão anterior a este histórico detalhado — primeira numeração de versão exibida no app.
+
+## [1.0] - 2026-03-06
+
+Versão inicial: sorteador e súmula em telas separadas, com o design de imagens geradas usado como base para as versões seguintes.
