@@ -79,48 +79,112 @@
     elHint.classList.toggle("hint--error", !!isError);
   }
 
+  // ---------- FEATURE FLAGS ----------
+  // Liga/desliga só a geração e leitura do link compartilhável (URL) — nunca
+  // encosta na lógica do sorteio em si (parseRawText/assignTeams continuam
+  // rodando do mesmo jeito independente destas flags).
+  const FEATURES = {
+    shareLink: true, // exibe o botão "Copiar link do sorteio" e permite gerar o link
+    useRosterIds: true, // ao gerar o link, troca nome por ID do dicionário (players.js) quando encontrado
+  };
+
   // ---------- LINK COMPARTILHÁVEL ----------
-  function toBase64Url(str) {
-    return btoa(str).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  // Formato do parâmetro "?s=": "<flag>.<base64url>"
+  // flag "1" = corpo comprimido com gzip (CompressionStream); "0" = sem compressão.
+  // Links antigos (sem o ".") continuam sendo lidos pelo caminho legado abaixo.
+  function bytesToBase64Url(bytes) {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
   }
 
-  function fromBase64Url(str) {
+  function base64UrlToBytes(str) {
     let s = str.replace(/-/g, "+").replace(/_/g, "/");
     while (s.length % 4) s += "=";
-    return atob(s);
+    const binary = atob(s);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
   }
 
-  function encodeStateToParam(players, teamColors) {
+  function legacyDecodeToJson(param) {
+    const utf8 = String.fromCharCode(...base64UrlToBytes(param));
+    return decodeURIComponent(escape(utf8));
+  }
+
+  async function gzipCompress(str) {
+    if (typeof CompressionStream === "undefined") return null;
+    const stream = new Blob([str]).stream().pipeThrough(new CompressionStream("gzip"));
+    const buf = await new Response(stream).arrayBuffer();
+    return new Uint8Array(buf);
+  }
+
+  async function gzipDecompress(bytes) {
+    if (typeof DecompressionStream === "undefined") {
+      throw new Error("unsupported-compression");
+    }
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
+    const buf = await new Response(stream).arrayBuffer();
+    return new TextDecoder().decode(buf);
+  }
+
+  function findRosterId(name, pos) {
+    if (!FEATURES.useRosterIds) return null;
+    return window.TJFA_ROSTER ? window.TJFA_ROSTER.findPlayerId(name, pos) : null;
+  }
+
+  function rosterNameById(id) {
+    const entry = window.TJFA_ROSTER ? window.TJFA_ROSTER.getPlayerById(id) : null;
+    return entry ? entry.name : null;
+  }
+
+  async function encodeStateToParam(players, teamColors) {
     const payload = {
-      p: players.map((p) => [p.name, p.pos, p.team, p.lockedTeam || null]),
+      p: players.map((p) => {
+        const id = findRosterId(p.name, p.pos);
+        return [id !== null && id !== undefined ? id : p.name, p.pos, p.team, p.lockedTeam || null];
+      }),
       c: teamColors,
     };
-    const utf8 = unescape(encodeURIComponent(JSON.stringify(payload)));
-    return toBase64Url(utf8);
+    const json = JSON.stringify(payload);
+    const compressed = await gzipCompress(json);
+    if (compressed) return "1." + bytesToBase64Url(compressed);
+    return "0." + bytesToBase64Url(new TextEncoder().encode(json));
   }
 
-  function decodeParamToState(param) {
-    const utf8 = fromBase64Url(param);
-    const json = decodeURIComponent(escape(utf8));
+  async function decodeParamToState(param) {
+    const dot = param.indexOf(".");
+    let json;
+    if (dot === 1 && (param[0] === "0" || param[0] === "1")) {
+      const bytes = base64UrlToBytes(param.slice(dot + 1));
+      json = param[0] === "1" ? await gzipDecompress(bytes) : new TextDecoder().decode(bytes);
+    } else {
+      json = legacyDecodeToJson(param);
+    }
     const payload = JSON.parse(json);
-    const players = (payload.p || []).map((arr) => ({
-      id: uid(),
-      name: arr[0],
-      pos: arr[1],
-      team: arr[2],
-      lockedTeam: arr[3] || null,
-      locked: !!arr[3],
-    }));
+    const players = (payload.p || []).map((arr) => {
+      const raw = arr[0];
+      const name = typeof raw === "number" ? rosterNameById(raw) || `Jogador #${raw}` : raw;
+      return {
+        id: uid(),
+        name,
+        pos: arr[1],
+        team: arr[2],
+        lockedTeam: arr[3] || null,
+        locked: !!arr[3],
+      };
+    });
     const teamColors = { ...DEFAULT_TEAM_COLORS, ...(payload.c || {}) };
     return { players, teamColors };
   }
 
-  function copyShareLink() {
+  async function copyShareLink() {
+    if (!FEATURES.shareLink) return;
     if (!state.players.length) {
       setHint("Faça o sorteio antes de copiar o link.", true);
       return;
     }
-    const param = encodeStateToParam(state.players, state.teamColors);
+    const param = await encodeStateToParam(state.players, state.teamColors);
     const url = `${location.origin}${location.pathname}?s=${param}`;
 
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -1039,7 +1103,10 @@
 
     if (btnImage) btnImage.addEventListener("click", generateTeamsImage);
     if (btnShare) btnShare.addEventListener("click", shareTeamsImage);
-    if (btnCopyLink) btnCopyLink.addEventListener("click", copyShareLink);
+    if (btnCopyLink) {
+      if (FEATURES.shareLink) btnCopyLink.addEventListener("click", copyShareLink);
+      else btnCopyLink.style.display = "none";
+    }
 
     if (btnRules) btnRules.addEventListener("click", () => { if (rulesModal) rulesModal.hidden = false; });
     if (btnCloseRules) btnCloseRules.addEventListener("click", () => { if (rulesModal) rulesModal.hidden = true; });
@@ -1057,31 +1124,7 @@
     });
   }
 
-  function boot() {
-    const restored = loadState();
-    if (elRaw) {
-      if (restored) elRaw.value = state.rawText || "";
-      else elRaw.value = "";
-    }
-
-    let shareResult = null;
-    const sharedParam = new URLSearchParams(location.search).get("s");
-    if (sharedParam) {
-      try {
-        const shared = decodeParamToState(sharedParam);
-        state.players = shared.players;
-        state.teamColors = shared.teamColors;
-        state.rawText = "";
-        if (elRaw) elRaw.value = "";
-        saveState();
-        saveToHistory();
-        history.replaceState(null, "", location.pathname);
-        shareResult = "loaded";
-      } catch {
-        shareResult = "error";
-      }
-    }
-
+  function finishBoot(shareResult) {
     wireEvents();
     renderAll();
     applyTeamThemes();
@@ -1089,9 +1132,41 @@
 
     if (shareResult === "loaded") {
       setHint(`🔗 Sorteio carregado do link compartilhado!\nElegíveis: ${state.players.length}`);
+    } else if (shareResult === "unsupported") {
+      setHint("Este link foi comprimido por uma versão mais nova do navegador. Atualize o navegador para abri-lo.", true);
     } else if (shareResult === "error") {
       setHint("Link de sorteio inválido ou corrompido.", true);
     }
+  }
+
+  async function boot() {
+    const restored = loadState();
+    if (elRaw) {
+      if (restored) elRaw.value = state.rawText || "";
+      else elRaw.value = "";
+    }
+
+    const sharedParam = new URLSearchParams(location.search).get("s");
+    if (!sharedParam) {
+      finishBoot(null);
+      return;
+    }
+
+    let shareResult;
+    try {
+      const shared = await decodeParamToState(sharedParam);
+      state.players = shared.players;
+      state.teamColors = shared.teamColors;
+      state.rawText = "";
+      if (elRaw) elRaw.value = "";
+      saveState();
+      saveToHistory();
+      history.replaceState(null, "", location.pathname);
+      shareResult = "loaded";
+    } catch (err) {
+      shareResult = err && err.message === "unsupported-compression" ? "unsupported" : "error";
+    }
+    finishBoot(shareResult);
   }
 
   boot();
