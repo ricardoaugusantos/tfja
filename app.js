@@ -52,6 +52,8 @@
   const blackTeamLabel = document.getElementById("blackTeamLabel");
   const redDot = document.getElementById("redDot");
   const blackDot = document.getElementById("blackDot");
+  const lockLegendPill = document.getElementById("lockLegendPill");
+  const lockRuleText = document.getElementById("lockRuleText");
 
   // ---------- STATE ----------
   let state = {
@@ -314,6 +316,11 @@
     updateThemePicker("black", right);
     applyThemeToPanel("red", "redTeamPanel", redTeamLabel, redDot);
     applyThemeToPanel("black", "blackTeamPanel", blackTeamLabel, blackDot);
+
+    if (lockLegendPill) lockLegendPill.textContent = `${left.emoji}/${right.emoji} travado`;
+    if (lockRuleText) {
+      lockRuleText.innerHTML = `<b>${left.emoji}</b> trava no time ${left.label}, <b>${right.emoji}</b> trava no time ${right.label}.`;
+    }
   }
 
   function changeTheme(side, value) {
@@ -376,8 +383,11 @@
     if (!confirmed) return null;
     if (isOut) return null;
 
-    const hasRed = line.includes("🔴");
-    const hasBlack = line.includes("⚫️") || line.includes("⚫");
+    // Emoji de trava segue a cor escolhida pra cada lado (🔴/⚫/⚪/🟡/🔵), não fixo em vermelho/preto.
+    const redEmoji = getThemeForSide("red").emoji || "🔴";
+    const blackEmoji = getThemeForSide("black").emoji || "⚫";
+    const hasRed = line.includes(redEmoji);
+    const hasBlack = line.includes(blackEmoji);
 
     let lockedTeam = null;
     if (hasRed && !hasBlack) lockedTeam = "red";
@@ -436,12 +446,16 @@
     name = name.trim();
 
     // mantém letras + marcas combinantes + números + espaços e poucos símbolos
-    name = name.replace(/[^\p{L}\p{M}\p{N}\s\(\)'\-._]/gu, " ");
+    // ($ fica preservado pra manter tags como "(A)" avulso e "($)" aluguel legíveis no nome)
+    name = name.replace(/[^\p{L}\p{M}\p{N}\s\(\)'\-._$]/gu, " ");
 
 // ✅ agora SIM: se o sanitize criou "c o", corrige pra "ço"
     name = name.replace(/([cC])\s+([aeiouAEIOU])/g, (_, c, v) => {
      return (c === "C" ? "Ç" : "ç") + v;
 });
+
+    // Remove parênteses que ficaram vazios (ex.: "($)" de goleiro alugado vira "( )" depois do sanitize acima)
+    name = name.replace(/\(\s*\)/g, "");
 
     name = name.replace(/\s+/g, " ").trim();
 
@@ -622,7 +636,7 @@
       p.pos === "GK" ? "badge--gk" : p.pos === "DEF" ? "badge--def" : p.pos === "MID" ? "badge--mid" : "badge--att";
 
     const lockedBadge = p.locked ? `<span class="badge badge--lock">LOCK</span>` : "";
-    const lockedSub = p.locked ? `Travado (${p.lockedTeam === "red" ? "🔴" : "⚫️"})` : "Livre (pode trocar)";
+    const lockedSub = p.locked ? `Travado (${getThemeForSide(p.lockedTeam).emoji})` : "Livre (pode trocar)";
     const disabled = p.locked ? "disabled" : "";
 
     return `
@@ -642,8 +656,8 @@
 
   function posItemHTML(p) {
     const tags = [];
-    if (p.lockedTeam === "red") tags.push(`<span class="pill pill--red">🔴</span>`);
-    if (p.lockedTeam === "black") tags.push(`<span class="pill pill--black">⚫️</span>`);
+    if (p.lockedTeam === "red") tags.push(`<span class="pill pill--red">${getThemeForSide("red").emoji}</span>`);
+    if (p.lockedTeam === "black") tags.push(`<span class="pill pill--black">${getThemeForSide("black").emoji}</span>`);
 
     return `
       <div class="pos-item ${p.locked ? "is-locked" : ""}">
@@ -722,7 +736,7 @@
     };
 
     setHint(
-      `Elegíveis: ${state.players.length}\nTimes: 🔴 ${totals.red} x ${totals.black} ⚫️\nGoleiros: 🔴 ${gk.red} x ${gk.black} ⚫️`
+      `Elegíveis: ${state.players.length}\nTimes: ${getThemeForSide("red").emoji} ${totals.red} x ${totals.black} ${getThemeForSide("black").emoji}\nGoleiros: ${getThemeForSide("red").emoji} ${gk.red} x ${gk.black} ${getThemeForSide("black").emoji}`
     );
   }
 
@@ -824,11 +838,13 @@
         const total = (entry.players || []).length;
         const red = (entry.players || []).filter((p) => p.team === "red").length;
         const black = (entry.players || []).filter((p) => p.team === "black").length;
+        const redEmoji = window.TJFA.getThemeForSide(entry.teamColors, "red").emoji;
+        const blackEmoji = window.TJFA.getThemeForSide(entry.teamColors, "black").emoji;
         return `
           <div class="historyItem">
             <div class="historyItem__info">
               <b>${formatHistoryDate(entry.savedAt)}</b>
-              ${total} jogadores • 🔴 ${red} x ${black} ⚫️
+              ${total} jogadores • ${redEmoji} ${red} x ${black} ${blackEmoji}
             </div>
             <button type="button" data-restore="${i}">Restaurar</button>
           </div>

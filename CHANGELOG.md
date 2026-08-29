@@ -2,6 +2,15 @@
 
 Todas as mudanças notáveis do projeto ficam registradas aqui. O número de versão aparece no rodapé/topo de `index.html`, `sorteador.html` e `sumula.html`.
 
+## [1.6] - 2026-08-28
+
+### Corrigido
+- Travamento de time por cor só reconhecia 🔴/⚫ — agora usa o emoji real de cada lado (🔴/⚫/⚪/🟡/🔵), então travar com 🔵 ou 🟡 (ou qualquer combinação) funciona.
+- Outros pontos que ainda mostravam 🔴/⚫ fixo mesmo com outra cor selecionada: card "Elegíveis/Times/Goleiros", histórico de sorteios (cada item agora usa a cor salva daquele sorteio específico), legenda "travado", modal de Regras e badges de jogador travado.
+- Nome de jogador com tag entre parênteses cujo conteúdo era removido na limpeza (ex.: `($)`) sobrava com um parêntese vazio grudado (ex.: "Rodrigo( )") — corrigido.
+- Tags `(A)` = avulso e `($)` = aluguel agora ficam preservadas no nome (antes eram apagadas ou geravam o bug acima), visíveis tanto na lista de elegíveis quanto na súmula, com legenda explicando o significado no sorteador (pills + modal de Regras) e na súmula.
+- Súmula não trunca mais jogadores em listas grandes ("+N jogadores"): a imagem agora calcula a altura necessária antes de desenhar e cresce o quanto for preciso pra caber todo mundo, sem encolher a fonte além do necessário.
+
 ## [1.5] - 2026-08-22
 
 ### Adicionado

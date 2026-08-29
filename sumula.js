@@ -300,9 +300,33 @@
   }
 
   // ======== IMAGE (Canvas) ========
+  // Fonte/linha do bloco de escalação (compartilhado entre o cálculo de altura e o desenho em si)
+  const TEAM_TEXT_BASE = { labelSize: 19, labelAdv: 26, nameSize: 22, lineH: 27, gap: 4 };
+  const TEAM_POS_ORDER = ["GK","DEF","MID","ATT"];
+
+  function requiredTeamTextHeight(teamKey){
+    const posList = TEAM_POS_ORDER.filter((pos) => teams[teamKey][pos] && teams[teamKey][pos].length);
+    const totalPlayers = posList.reduce((n, pos) => n + teams[teamKey][pos].length, 0);
+    return posList.length * (TEAM_TEXT_BASE.labelAdv + TEAM_TEXT_BASE.gap) + totalPlayers * TEAM_TEXT_BASE.lineH;
+  }
+
   function generateImage(){
+    // O bloco dos times cresce (e a imagem toda junto) o quanto for preciso pra
+    // caber todos os nomes sem encolher demais nem truncar — nunca deixa jogador de fora.
+    const TEAMS_HEADER_PAD = 84; // nome do time + separador (ver drawTeamText)
+    const TEAMS_BOTTOM_PAD = 24;
+    const TEAMS_MIN_H = 606;     // altura "padrão" (mantém o card no tamanho de sempre p/ listas pequenas)
+    const requiredMax = Math.max(requiredTeamTextHeight("red"), requiredTeamTextHeight("black"));
+    const TEAMS_H = Math.max(TEAMS_MIN_H, TEAMS_HEADER_PAD + requiredMax + TEAMS_BOTTOM_PAD);
+
+    // Replica as constantes fixas da seção "── times/detalhes/rodapé" abaixo — se mudar lá, muda aqui também.
+    const CARD_PAD_X2 = 48 * 2;               // = CP*2
+    const FIXED_ABOVE_TEAMS = 4 + 160 + 1 + 110 + 1; // = TEAMS_Y - CY (header + placar)
+    const DETAILS_H = 320;                    // = BTM_H
+    const FOOTER_H = 52;                      // = FTR_H
+
     const W = 1080;
-    const H = 1350;
+    const H = CARD_PAD_X2 + FIXED_ABOVE_TEAMS + TEAMS_H + DETAILS_H + FOOTER_H; // com TEAMS_H no mínimo (606), dá 1350 (o de sempre)
     canvas.width  = W;
     canvas.height = H;
     const ctx = canvas.getContext("2d");
@@ -452,7 +476,7 @@
     const TEAMS_Y = SCORE_Y + SCORE_H + 1;
     const BTM_H   = 320;   // altura da seção de detalhes
     const FTR_H   = 52;
-    const TEAMS_H = CH - (TEAMS_Y - CY) - BTM_H - FTR_H;
+    // TEAMS_H já foi calculado no topo de generateImage() (define o H do canvas)
     const TEAMS_B = TEAMS_Y + TEAMS_H;
 
     ctx.save();
@@ -498,11 +522,12 @@
       const posList = order.filter((pos) => teams[teamKey][pos] && teams[teamKey][pos].length);
       const totalPlayers = posList.reduce((n, pos) => n + teams[teamKey][pos].length, 0);
 
-      // fonte/linha encolhem automaticamente se a lista não couber no espaço disponível
-      const BASE = { labelSize: 19, labelAdv: 26, nameSize: 22, lineH: 27, gap: 4 };
+      // o canvas já nasce alto o suficiente pra caber tudo em BASE (scale=1); isto aqui
+      // é só uma rede de segurança contra arredondamento de pixel entre os dois times.
+      const BASE = TEAM_TEXT_BASE;
       const required = posList.length * (BASE.labelAdv + BASE.gap) + totalPlayers * BASE.lineH;
       const available = maxY - startY;
-      const scale = Math.max(0.62, Math.min(1, available / Math.max(required, 1)));
+      const scale = Math.max(0.92, Math.min(1, available / Math.max(required, 1)));
       const labelSize = Math.round(BASE.labelSize * scale);
       const labelAdv = Math.round(BASE.labelAdv * scale);
       const nameSize = Math.round(BASE.nameSize * scale);

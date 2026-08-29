@@ -18,7 +18,7 @@
       <div class="topbar__links">
         <button id="btnRules" class="rulesBtn" type="button">ℹ️ Regras</button>
         <a href="./sumula.html" class="pill pill--gold">📋 Súmula</a>
-        <span class="pill pill--gold">v1.5</span>
+        <span class="pill pill--gold">v1.6</span>
       </div>
     </div>
 
@@ -76,8 +76,10 @@
 
       <div class="pills">
         <span class="pill pill--blue">✅ confirmado</span>
-        <span class="pill pill--muted">🔴/⚫️ travado</span>
+        <span class="pill pill--muted" id="lockLegendPill">🔴/⚫️ travado</span>
         <span class="pill pill--danger">⁉️/❌/🚑/🟨🟨/🟥 fora</span>
+        <span class="pill pill--muted">(A) avulso</span>
+        <span class="pill pill--muted">($) aluguel</span>
       </div>
     </section>
 
@@ -194,11 +196,12 @@
         <li>Entra quem tiver <b>✅</b> ou <b>1/2</b> (confirmado).</li>
         <li>Não entra quem tiver <b>❌ 🚑 ⁉️ 🟥</b> (fora, machucado, dúvida, suspenso).</li>
         <li><b>🟨🟨</b> não exclui — se confirmado, entra normalmente.</li>
+        <li><b>(A)</b> = avulso (não é fixo do time). <b>($)</b> = aluguel (contratado pontualmente, ex.: goleiro por app). Ambos ficam visíveis no nome, tanto na lista de elegíveis quanto na súmula.</li>
       </ul>
 
       <h3>2. Travamento de time</h3>
       <ul>
-        <li><b>🔴</b> trava no time vermelho, <b>⚫️</b> trava no time preto.</li>
+        <li id="lockRuleText"><b>🔴</b> trava no time vermelho, <b>⚫️</b> trava no time preto.</li>
         <li>Com os dois emojis juntos, não trava.</li>
       </ul>
 
