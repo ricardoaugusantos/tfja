@@ -2,6 +2,19 @@
 
 Todas as mudanças notáveis do projeto ficam registradas aqui. O número de versão aparece no rodapé/topo de `index.html`, `sorteador.html` e `sumula.html`.
 
+## [1.7] - 2026-11-22
+
+### Adicionado
+- Botão "📄 Inserir modelo" na súmula: preenche o texto no formato correto com os emojis dos times escolhidos.
+- Avisos de formato ("⚠️ Linha ignorada em CARTÕES…", "Placar não encontrado…") em vez de descartar linhas em silêncio.
+
+### Corrigido
+- Gols/cartões cortados na imagem: o bloco GOLS/CARTÕES tinha altura fixa e descartava o que não coubesse; agora a altura é dinâmica.
+- Linhas longas de cartões passavam da borda direita: agora quebram em várias linhas.
+- Cartão amarelo duplicado e "GOLS:" aparecendo como cartão vermelho: só linhas que começam com 🟨/🟥 são cartões, cabeçalhos colados em outra linha são separados e linhas repetidas são deduplicadas.
+- Placar usava o primeiro "JOGO" do texto; agora usa o último e associa os números ao time pelo emoji.
+- "🔵🏆CAMPEÃO" aparece como "🏆 CAMPEÃO: <time>" (e não perde a data se vier na mesma linha); o subtítulo se ajusta ao espaço do logo.
+
 ## [1.6] - 2026-08-28
 
 ### Corrigido

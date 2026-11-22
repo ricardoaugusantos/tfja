@@ -113,16 +113,20 @@ Ao abrir (ou clicar em "Recarregar times do sorteio"), lê `tjfa.sortedor.v1` do
 ### Texto da súmula
 Um `<textarea>` recebe o texto da súmula (também no padrão colado do grupo), e o parser extrai três blocos:
 
-**Cabeçalho** (`parseHeader`) — título, 2 linhas de metadados (nome da copa/data, "JOGO 01: 🔴2x2⚫️") e o placar. Se a primeira linha contiver "súmula", ela vira o título e passa por uma normalização: a palavra "FUTEBOL" é trocada por "TJFA" (ex.: "Súmula Futebol" → "SÚMULA TJFA"). O placar é lido com regex tolerante a variações (`🔴2x2⚫`, `🔴 2 X 2 ⚫`, ou só `2x2` como fallback).
+**Modelo:** o botão "📄 Inserir modelo" preenche o texto com um esqueleto já no formato certo, usando os emojis dos times selecionados. Basta trocar os nomes — é a forma mais segura de evitar erro de formato.
 
-**Gols** (`parseGoalsAndCards`) — dentro da seção que começa com uma linha `GOLS:`, cada linha com o emoji do time corrente define de quem é o gol; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra` — o parser extrai o nome, a assistência (se houver) e marca gol contra.
+**Cabeçalho** (`parseHeader`) — título (1ª linha com "súmula"; "FUTEBOL" vira "TJFA"), linhas de metadados (liga/data) até a primeira seção `GOLS:`/`CARTÕES:`, linhas `JOGO nn: 🔵2x2🟡` e a linha `🔵🏆CAMPEÃO` (vira "🏆 CAMPEÃO: <nome do time>"; pode vir na mesma linha da data). O placar vem da **última** linha `JOGO` (o jogo resumido) e cada número é associado ao time pelo emoji, então a ordem na linha pode estar invertida.
 
-**Cartões** — dentro da seção `CARTÕES:`, linhas com 🟨 (amarelo) ou 🟥 (vermelho) junto do emoji do time e o nome do jogador. Linhas com 🚫 sem nome são ignoradas.
+**Gols** (`parseGoalsAndCards`) — dentro da seção `GOLS:`, uma linha só com o emoji do time define de quem são os gols seguintes; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra`.
+
+**Cartões** — dentro da seção `CARTÕES:`, só linhas que **começam** com 🟨 ou 🟥 contam, seguidas do emoji do time e dos nomes. Linhas com 🚫 sem nome (= nenhum cartão) são ignoradas e linhas repetidas são deduplicadas.
+
+**Avisos:** linhas que o parser não entende (ou placar ausente) aparecem como "⚠️ …" abaixo dos botões, em vez de sumirem em silêncio. Cabeçalhos `GOLS:`/`CARTÕES:` colados em outra linha são separados automaticamente.
 
 Importante: o emoji de time usado no cabeçalho/gols/cartões **não é fixo em 🔴/⚫** — o parser usa o emoji real da cor escolhida para cada lado no sorteador (🔴 Vermelho, ⚫ Preto, ⚪ Branco, 🟡 Amarelo, 🔵 Azul e Amarelo), com 🔴/⚫ como fallback caso o time não tenha sido identificado.
 
 ### Preview e imagem
-O resultado é renderizado ao vivo num card de preview (`#preview`) com a mesma identidade visual (cores) escolhida no sorteador, e o botão "Gerar imagem (WhatsApp)" desenha esse card num `<canvas>` e baixa como PNG.
+O resultado é renderizado ao vivo num card de preview (`#preview`) com a mesma identidade visual (cores) escolhida no sorteador, e o botão "Gerar imagem (WhatsApp)" desenha esse card num `<canvas>` e baixa como PNG. A altura do bloco GOLS/CARTÕES é calculada antes de desenhar (com quebra de linha em nomes longos), então a imagem cresce o necessário e nenhum gol/cartão é cortado.
 
 ---
 

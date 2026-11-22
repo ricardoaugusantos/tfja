@@ -9,6 +9,7 @@
   const sumulaText = document.getElementById("sumulaText");
   const btnLoadTeams = document.getElementById("btnLoadTeams");
   const btnGenerate = document.getElementById("btnGenerate");
+  const btnTemplate = document.getElementById("btnTemplate");
   const btnShareSumula = document.getElementById("btnShareSumula");
   const pvLogo = document.getElementById("pvLogo");
   const pvRedTitle = document.getElementById("pvRedTitle");
@@ -138,132 +139,161 @@
     if (pvGoalsBlackTitle) pvGoalsBlackTitle.textContent = rightTheme.label;
   }
 
+  const KNOWN_TEAM_EMOJIS = ["🔴","⚫","🟡","🔵","⚪"];
+  const RE_SECTION_GOALS = /^GOLS?\s*:?\s*$/i;
+  const RE_SECTION_CARDS = /^CART(Õ|O)ES?\s*:?\s*$/i;
+
+  // Quebra o texto em linhas já normalizadas. Cabeçalhos "GOLS:" / "CARTÕES:" que vieram
+  // grudados em outra linha (ex.: "🟥🔵GOLS:") são separados em linha própria.
+  function splitLines(text){
+    return normalizeText(text || "")
+      .replace(/(GOLS?\s*:|CART(?:Õ|O)ES?\s*:)/gi, "\n$1\n")
+      .split(/\r?\n/)
+      .map(l => l.trim())
+      .filter(Boolean);
+  }
+
+  // lado ("red"|"black") do primeiro emoji de time encontrado na linha
+  function sideOfEmoji(emoji){
+    const leftEmoji = getThemeForSide("red").emoji || "🔴";
+    const rightEmoji = getThemeForSide("black").emoji || "⚫";
+    if (emoji === leftEmoji) return "red";
+    if (emoji === rightEmoji) return "black";
+    return null;
+  }
+
   function parseHeader(text){
     // exemplos:
     // "*Súmula Futebol - Jogo 07*"
     // "01ª COPA TJFA - 21/02/2026"
     // "JOGO 01: 🔴2x2⚫️"
-    const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    // "🔵🏆CAMPEÃO"
+    const lines = splitLines(text);
 
     let title = "SÚMULA";
-    let meta1 = "";
-    let meta2 = "";
+    const metaParts = [];
+    let champion = null; // "red" | "black"
+    const gameLines = [];
 
+    let start = 0;
     if (lines[0] && lines[0].toLowerCase().includes("súmula")){
-      title = lines[0].replaceAll("*","").trim();
-      // padroniza: "SÚMULA FUTEBOL" → "SÚMULA TJFA"
-      title = title.replace(/FUTEBOL/gi, "TJFA");
+      title = lines[0].replaceAll("*","").trim().replace(/FUTEBOL/gi, "TJFA");
+      start = 1;
     }
-    if (lines[1]) meta1 = lines[1].replaceAll("*","").trim();
-    if (lines[2]) meta2 = lines[2].replaceAll("*","").trim();
 
-    // extrai placar — robusto contra variações de formato
+    // cabeçalho = tudo antes da primeira seção (GOLS/CARTÕES)
+    for (let i = start; i < lines.length; i++){
+      const l = lines[i];
+      if (RE_SECTION_GOALS.test(l) || RE_SECTION_CARDS.test(l)) break;
+      if (/^\W*JOGO\s*\d/i.test(l)) { gameLines.push(l); continue; }
+      if (/CAMPE[ÃA]O/i.test(l)) {
+        const em = KNOWN_TEAM_EMOJIS.find(e => l.includes(e));
+        champion = em ? sideOfEmoji(em) : null;
+        // se veio junto de outra info (ex.: "21/11/2026 - 🔵🏆CAMPEÃO"), preserva o resto como meta
+        let rest = l.replace(/CAMPE[ÃA]O/ig, "").replace(/🏆/g, "");
+        for (const e of KNOWN_TEAM_EMOJIS) rest = rest.replaceAll(e, "");
+        rest = rest.replace(/^[\s\-–•:]+|[\s\-–•:]+$/g, "").replaceAll("*","").trim();
+        if (rest) metaParts.push(rest);
+        continue;
+      }
+      metaParts.push(l.replaceAll("*","").trim());
+    }
+
+    if (champion){
+      metaParts.push(`🏆 CAMPEÃO: ${getThemeForSide(champion).label.toUpperCase()}`);
+    }
+    const meta = metaParts.join(" • ");
+
+    // placar: usa a ÚLTIMA linha "JOGO nn: 🔵2x2🟡" (o jogo que está sendo resumido),
+    // mapeando cada número pelo emoji do time (a ordem na linha pode estar invertida)
     let score = null;
-    // normaliza o texto inteiro: remove variation selectors e invisíveis
-    const fullText = lines.join(" ")
-      .replace(/[️‍​‌‎‏]/g, "");
-
-    // tenta várias variações, usando o emoji real de cada time selecionado
-    // (🔴/⚫ por padrão, mas também 🟡/🔵/⚪ conforme a cor escolhida no sorteio)
-    const leftEmoji = getThemeForSide("red").emoji;
-    const rightEmoji = getThemeForSide("black").emoji;
-    const scorePatterns = [
-      new RegExp(`${leftEmoji}\\s*(\\d+)\\s*[xX]\\s*(\\d+)\\s*${rightEmoji}`),
-      /🔴\s*(\d+)\s*[xX]\s*(\d+)\s*⚫/,     // fallback: emojis padrão vermelho/preto
-      /(\d+)\s*[xX]\s*(\d+)/,                // fallback: só números (ex: "JOGO 01: 2x0")
-    ];
-
-    for (const pat of scorePatterns) {
-      const m = fullText.match(pat);
-      if (m) {
-        score = { red: parseInt(m[1], 10), black: parseInt(m[2], 10) };
-        break;
+    const re = new RegExp(`(${KNOWN_TEAM_EMOJIS.join("|")})\\s*(\\d+)\\s*[xX×]\\s*(\\d+)\\s*(${KNOWN_TEAM_EMOJIS.join("|")})`);
+    for (let i = gameLines.length - 1; i >= 0 && !score; i--){
+      const m = gameLines[i].match(re);
+      if (!m) continue;
+      const s1 = sideOfEmoji(m[1]), s2 = sideOfEmoji(m[4]);
+      if (s1 && s2 && s1 !== s2){
+        score = { [s1]: parseInt(m[2], 10), [s2]: parseInt(m[3], 10) };
+      }
+    }
+    if (!score){
+      // fallback: só números ("JOGO 01: 2x0"), última ocorrência
+      for (let i = gameLines.length - 1; i >= 0 && !score; i--){
+        const m = gameLines[i].match(/(\d+)\s*[xX×]\s*(\d+)/);
+        if (m) score = { red: parseInt(m[1], 10), black: parseInt(m[2], 10) };
       }
     }
 
-    return { title, meta1, meta2, score };
+    return { title, meta, score, hasGameLine: gameLines.length > 0 };
   }
 
   function parseGoalsAndCards(text){
-    const lines = text.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    const lines = splitLines(text);
 
-    // emoji real de cada time (conforme a cor escolhida no sorteio), com fallback pro padrão vermelho/preto
-    const leftEmoji = getThemeForSide("red").emoji || "🔴";
-    const rightEmoji = getThemeForSide("black").emoji || "⚫";
-    const knownEmojis = ["🔴","⚫","🟡","🔵","⚪"];
-
-    // contexto: seção atual
-    let inGoals = false;
-    let inCards = false;
+    let section = null;     // "goals" | "cards"
     let currentTeam = null; // "red"|"black"
 
     const goals = { red: [], black: [] }; // strings prontas
     const cards = { yellows: [], reds: [] }; // strings prontas
+    const warnings = [];
 
-    for (const line0 of lines){
-      const line = normalizeText(line0);
+    for (const line of lines){
+      if (RE_SECTION_GOALS.test(line)) { section = "goals"; currentTeam = null; continue; }
+      if (RE_SECTION_CARDS.test(line)) { section = "cards"; currentTeam = null; continue; }
 
-      if (/^GOLS?:/i.test(line)) { inGoals = true; inCards = false; currentTeam = null; continue; }
-      if (/^CART(Õ|O)ES?:/i.test(line)) { inCards = true; inGoals = false; currentTeam = null; continue; }
-
-      if (inGoals){
-        if (line.includes(leftEmoji)) { currentTeam = "red"; continue; }
-        if (line.includes(rightEmoji)) { currentTeam = "black"; continue; }
-
+      if (section === "goals"){
         if (line.includes("⚽")){
-          // ex:
-          // ⚽️Santos(🅰️Fabiano)
-          // ⚽️Andre (A) Contra
-          let s = line.replaceAll("⚽️","").replaceAll("⚽","").trim();
+          // ex: ⚽️Santos(🅰️Fabiano)  |  ⚽️Andre (A) Contra
+          let s = line.replaceAll("⚽","").trim();
 
-          // pega assistência (🅰️Nome)
-          const am = s.match(/🅰️\s*([^)]+)\)?/);
-          let assist = am ? am[1].trim() : null;
+          const am = s.match(/🅰\s*([^)]+)\)?/);
+          const assist = am ? am[1].trim() : null;
+          s = s.replace(/\(🅰[^)]*\)?/g, "").trim();
 
-          // remove a parte da assistência do texto base
-          s = s.replace(/\(🅰️[^)]+\)/g, "").trim();
-
-          // contra?
           const own = /contra/i.test(s);
-          s = s.replace(/contra/ig, "").trim();
+          s = s.replace(/contra/ig, "").replace(/\s+/g, " ").trim();
 
-          // normaliza espaços
-          s = s.replace(/\s+/g, " ").trim();
-
-          // monta string final
           let out = s;
           if (assist) out += ` (A: ${assist})`;
           if (own) out += " (Contra)";
 
-          if (currentTeam === "red" || currentTeam === "black"){
-            goals[currentTeam].push(out);
-          }
+          if (currentTeam) goals[currentTeam].push(out);
+          else warnings.push(`Gol sem time definido (falta a linha só com o emoji do time acima): "${line}"`);
+          continue;
         }
+        // linha sem ⚽: só vale como cabeçalho de time (ex.: "🔵")
+        // cabeçalho de time = linha que só tem o emoji do time
+        let rest = line;
+        for (const e of KNOWN_TEAM_EMOJIS) rest = rest.replaceAll(e, "");
+        const em = KNOWN_TEAM_EMOJIS.find(e => line.includes(e));
+        const side = em ? sideOfEmoji(em) : null;
+        if (side && !rest.trim()) { currentTeam = side; continue; }
+        warnings.push(`Linha ignorada em GOLS: "${line}"`);
+        continue;
       }
 
-      if (inCards){
-        // exemplos:
-        // 🟨🔴Darlan
-        // 🟥⚫️🚫  (ignorar se não tiver nome)
-        const isYellow = line.includes("🟨");
-        const isRed = line.includes("🟥");
-        if (!isYellow && !isRed) continue;
+      if (section === "cards"){
+        // só linhas que COMEÇAM com 🟨 ou 🟥 são cartões
+        const isYellow = line.startsWith("🟨");
+        const isRed = line.startsWith("🟥");
+        if (!isYellow && !isRed) {
+          warnings.push(`Linha ignorada em CARTÕES: "${line}"`);
+          continue;
+        }
 
-        const team = line.includes(leftEmoji) ? leftEmoji : (line.includes(rightEmoji) ? rightEmoji : "");
-        // remove emojis e deixa nome
-        let name = line
-          .replaceAll("🟨","")
-          .replaceAll("🟥","")
-          .replaceAll("🚫","");
-        for (const em of knownEmojis) name = name.replaceAll(em, "");
-        name = name.trim();
+        const em = KNOWN_TEAM_EMOJIS.find(e => line.includes(e));
+        const side = em ? sideOfEmoji(em) : null;
+        const team = side ? getThemeForSide(side).emoji : (em || "");
 
-        // se ficou vazio, ignora
-        if (!name) continue;
+        let name = line.replaceAll("🟨","").replaceAll("🟥","").replaceAll("🚫","");
+        for (const e of KNOWN_TEAM_EMOJIS) name = name.replaceAll(e, "");
+        name = name.replace(/\s*,\s*/g, ", ").replace(/[\s,]+$/, "").trim();
+
+        if (!name) continue; // ex.: "🟥🔵🚫" = nenhum cartão
 
         const out = `${team} ${name}`.trim();
-        if (isYellow) cards.yellows.push(out);
-        if (isRed) cards.reds.push(out);
+        const target = isYellow ? cards.yellows : cards.reds;
+        if (!target.includes(out)) target.push(out); // evita linha repetida
       }
     }
 
@@ -273,7 +303,35 @@
     if (!cards.yellows.length) cards.yellows.push("-");
     if (!cards.reds.length) cards.reds.push("-");
 
-    return { goals, cards };
+    return { goals, cards, warnings };
+  }
+
+  // Modelo de súmula com os emojis dos times atualmente selecionados
+  function buildTemplate(){
+    const a = getThemeForSide("red").emoji;
+    const b = getThemeForSide("black").emoji;
+    const d = new Date();
+    const date = `${String(d.getDate()).padStart(2,"0")}/${String(d.getMonth()+1).padStart(2,"0")}/${d.getFullYear()}`;
+    return [
+      "Súmula Futebol - Jogo XX",
+      "XXªLIGA TJFA",
+      date,
+      `JOGO 01: ${a}0x0${b}`,
+      `${a}🏆CAMPEÃO`,
+      "",
+      "GOLS:",
+      a,
+      "⚽️Nome",
+      "⚽️Nome(🅰️Assistente)",
+      b,
+      "⚽️Nome",
+      "",
+      "CARTÕES:",
+      `🟨${a}Nome1, Nome2`,
+      `🟨${b}Nome`,
+      `🟥${a}🚫`,
+      `🟥${b}🚫`,
+    ].join("\n");
   }
 
   function renderMatch(text){
@@ -281,10 +339,12 @@
     const parsed = parseGoalsAndCards(text);
 
     pvTitle.textContent = header.title || "SÚMULA";
-    const metaParts = [];
-    if (header.meta1) metaParts.push(header.meta1);
-    if (header.meta2) metaParts.push(header.meta2);
-    pvMeta.textContent = metaParts.join(" • ") || "TJFA";
+    pvMeta.textContent = header.meta || "TJFA";
+
+    // avisos de formato (não bloqueiam, só ajudam a achar erro de digitação)
+    const warns = [...parsed.warnings];
+    if (text.trim() && !header.score) warns.unshift("Placar não encontrado (esperado: JOGO 01: 🔵2x1🟡).");
+    if (text.trim()) setHint(warns.length ? "⚠️ " + warns.join(" • ") : "");
 
     // Gols
     clearList(lists.goalsRed);
@@ -310,6 +370,45 @@
     return posList.length * (TEAM_TEXT_BASE.labelAdv + TEAM_TEXT_BASE.gap) + totalPlayers * TEAM_TEXT_BASE.lineH;
   }
 
+  // ── bloco GOLS / CARTÕES: layout compartilhado entre medição (altura da imagem) e desenho ──
+  const DETAIL = { inner: 36, startY: 44 + 8 + 24, labelH: 26, lineH: 28, groupGap: 8, bottomPad: 16, minH: 320 };
+
+  // quebra o texto em linhas que caibam em maxW (por palavras; se uma palavra sozinha não cabe, quebra por caractere)
+  function wrapText(ctx, text, maxW){
+    const out = [];
+    let cur = "";
+    const pushWord = (w) => {
+      const test = cur ? cur + " " + w : w;
+      if (ctx.measureText(test).width <= maxW) { cur = test; return; }
+      if (cur) { out.push(cur); cur = ""; }
+      if (ctx.measureText(w).width <= maxW) { cur = w; return; }
+      let chunk = "";
+      for (const ch of Array.from(w)){
+        if (ctx.measureText(chunk + ch).width > maxW && chunk) { out.push(chunk); chunk = ch; }
+        else chunk += ch;
+      }
+      cur = chunk;
+    };
+    text.split(/\s+/).filter(Boolean).forEach(pushWord);
+    if (cur) out.push(cur);
+    return out.length ? out : [text];
+  }
+
+  // Calcula as linhas (já quebradas) de cada grupo e a altura necessária da caixa.
+  function layoutDetailBox(ctx, boxW, items, isGoals){
+    ctx.font = "700 22px Arial";
+    const indent = isGoals ? 28 : 8 + ctx.measureText("• ").width;
+    const maxW = boxW - DETAIL.inner * 2 - indent;
+    let h = DETAIL.startY;
+    const groups = items.map((list) => {
+      const rows = list.map((s) => (s === "-" ? ["-"] : wrapText(ctx, s, maxW)));
+      const lines = rows.reduce((n, r) => n + r.length, 0);
+      h += DETAIL.labelH + lines * DETAIL.lineH + DETAIL.groupGap;
+      return rows;
+    });
+    return { groups, height: h + DETAIL.bottomPad };
+  }
+
   function generateImage(){
     // O bloco dos times cresce (e a imagem toda junto) o quanto for preciso pra
     // caber todos os nomes sem encolher demais nem truncar — nunca deixa jogador de fora.
@@ -322,8 +421,19 @@
     // Replica as constantes fixas da seção "── times/detalhes/rodapé" abaixo — se mudar lá, muda aqui também.
     const CARD_PAD_X2 = 48 * 2;               // = CP*2
     const FIXED_ABOVE_TEAMS = 4 + 160 + 1 + 110 + 1; // = TEAMS_Y - CY (header + placar)
-    const DETAILS_H = 320;                    // = BTM_H
     const FOOTER_H = 52;                      // = FTR_H
+
+    // dados do bloco GOLS / CARTÕES (vêm do preview) + altura que eles exigem
+    const readList = (ul, strip) => Array.from(ul.querySelectorAll("li")).map(el => (strip ? el.textContent.replace(/^⚽️?\s*/,"") : el.textContent).trim());
+    const goalsRed   = readList(lists.goalsRed, true);
+    const goalsBlack = readList(lists.goalsBlack, true);
+    const yellows    = readList(lists.yellows);
+    const reds       = readList(lists.reds);
+    const measureCtx = document.createElement("canvas").getContext("2d");
+    const BOX_W = (1080 - 48 * 2) / 2;
+    const goalsLayout = layoutDetailBox(measureCtx, BOX_W, [goalsRed, goalsBlack], true);
+    const cardsLayout = layoutDetailBox(measureCtx, BOX_W, [yellows, reds], false);
+    const DETAILS_H = Math.max(DETAIL.minH, goalsLayout.height, cardsLayout.height);
 
     const W = 1080;
     const H = CARD_PAD_X2 + FIXED_ABOVE_TEAMS + TEAMS_H + DETAILS_H + FOOTER_H; // com TEAMS_H no mínimo (606), dá 1350 (o de sempre)
@@ -406,7 +516,8 @@
     ctx.fillText(titleRaw.toUpperCase(), titleX, HDR_Y + 72);
 
     ctx.fillStyle = INK_MUTED;
-    ctx.font = "700 26px Arial";
+    const metaSize = fitText(ctx, metaRaw, maxTitleW, 26, "700");
+    ctx.font = `700 ${metaSize}px Arial`;
     ctx.fillText(metaRaw, titleX, HDR_Y + 120);
 
     // ── placar ────────────────────────────────────────────
@@ -474,7 +585,7 @@
 
     // ── times ─────────────────────────────────────────────
     const TEAMS_Y = SCORE_Y + SCORE_H + 1;
-    const BTM_H   = 320;   // altura da seção de detalhes
+    const BTM_H   = DETAILS_H; // altura da seção de detalhes (dinâmica, calculada no topo)
     const FTR_H   = 52;
     // TEAMS_H já foi calculado no topo de generateImage() (define o H do canvas)
     const TEAMS_B = TEAMS_Y + TEAMS_H;
@@ -594,16 +705,9 @@
 
     ctx.restore();
 
-    // pegar dados do preview
-    const goalsRed   = Array.from(lists.goalsRed.querySelectorAll("li")).map(el=>el.textContent.replace(/^⚽️?\s*/,"").trim());
-    const goalsBlack = Array.from(lists.goalsBlack.querySelectorAll("li")).map(el=>el.textContent.replace(/^⚽️?\s*/,"").trim());
-    const yellows    = Array.from(lists.yellows.querySelectorAll("li")).map(el=>el.textContent.trim());
-    const reds       = Array.from(lists.reds.querySelectorAll("li")).map(el=>el.textContent.trim());
-
-    function drawDetailBox(x, boxTitle, groupA, labelA, dotColorA, groupB, labelB, dotColorB){
-      const inner = 36;
+    function drawDetailBox(x, boxTitle, layout, labelA, dotColorA, labelB, dotColorB){
+      const inner = DETAIL.inner;
       let cy = BTM_Y + 44;
-      const maxY = BTM_Y + BTM_H - 16;
 
       // título da caixa
       ctx.fillStyle = INK;
@@ -616,8 +720,7 @@
       ctx.fillRect(x + inner, cy, CW / 2 - inner * 2, 2);
       cy += 24;
 
-      function drawGroup(label, items, dotColor){
-        if (cy > maxY) return;
+      function drawGroup(label, rows, dotColor){
 
         // ponto colorido + label
         ctx.fillStyle = dotColor;
@@ -632,8 +735,8 @@
 
         ctx.fillStyle = INK;
         ctx.font = "700 22px Arial";
-        for (const s of items){
-          if (cy > maxY) break;
+        for (const lines of rows){
+          const s = lines[0];
           if (s === "-") {
             ctx.fillStyle = "rgba(0,0,0,0.35)";
             ctx.font = "600 20px Arial";
@@ -659,23 +762,32 @@
             ctx.fillStyle = INK;
             ctx.font = "700 22px Arial";
             ctx.fillText(s, x + inner + 28, cy);
+            for (let i = 1; i < lines.length; i++){
+              cy += DETAIL.lineH;
+              ctx.fillText(lines[i], x + inner + 28, cy);
+            }
           } else {
+            const bullet = ctx.measureText("• ").width;
             ctx.fillText("• " + s, x + inner + 8, cy);
+            for (let i = 1; i < lines.length; i++){
+              cy += DETAIL.lineH;
+              ctx.fillText(lines[i], x + inner + 8 + bullet, cy);
+            }
           }
-          cy += 28;
+          cy += DETAIL.lineH;
         }
-        cy += 8;
+        cy += DETAIL.groupGap;
       }
 
-      drawGroup(labelA, groupA, dotColorA);
-      drawGroup(labelB, groupB, dotColorB);
+      drawGroup(labelA, layout.groups[0], dotColorA);
+      drawGroup(labelB, layout.groups[1], dotColorB);
     }
 
     ctx.save();
     rr(CX, CY, CW, CH, CR);
     ctx.clip();
-    drawDetailBox(CX,     "GOLS",    goalsRed, leftTheme.label, leftTheme.primary, goalsBlack, rightTheme.label, rightTheme.primary);
-    drawDetailBox(MID_X,  "CARTOES", yellows,  "Amarelos", GOLD_DARK, reds,      "Vermelhos", RED);
+    drawDetailBox(CX,     "GOLS",    goalsLayout, leftTheme.label, leftTheme.primary, rightTheme.label, rightTheme.primary);
+    drawDetailBox(MID_X,  "CARTOES", cardsLayout, "Amarelos", GOLD_DARK, "Vermelhos", RED);
     ctx.restore();
 
     // ── rodapé ────────────────────────────────────────────
@@ -743,6 +855,15 @@
   btnLoadTeams.addEventListener("click", () => {
     loadTeamsFromLocalStorage();
   });
+
+  if (btnTemplate) {
+    btnTemplate.addEventListener("click", () => {
+      if (sumulaText.value.trim() && !confirm("Substituir o texto atual pelo modelo de súmula?")) return;
+      sumulaText.value = buildTemplate();
+      renderMatch(sumulaText.value);
+      sumulaText.focus();
+    });
+  }
 
   btnGenerate.addEventListener("click", () => {
     // garante que preview está atualizado
