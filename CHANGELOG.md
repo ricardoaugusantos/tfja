@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto ficam registradas aqui. O número de versão aparece no rodapé/topo de `index.html`, `sorteador.html` e `sumula.html`.
 
+## [1.7.1] - 2026-12-05
+
+### Corrigido
+- Placar não aparecia quando a linha não começava com `JOGO 01:` (ex.: `🟡1x1🔵` direto abaixo da data, `Placar: …`, `JOGO ÚNICO: …`, ou placar depois de `GOLS:`). A v1.7 só aceitava linhas `JOGO <número>` antes de `GOLS:`; agora procura o último placar no texto inteiro (continua usando o último jogo e associando os números ao time pelo emoji) e essas linhas não aparecem mais no subtítulo.
+- O placar também aceita `🔴 2 - 1 ⚫`, `🔴2:1⚫` e `🔴 2 🆚 1 ⚫` (hífen, dois-pontos e 🆚), desde que haja emoji de time nos dois lados — datas como `05-12-2026` não são confundidas com placar.
+
 ## [1.7] - 2026-11-22
 
 ### Adicionado

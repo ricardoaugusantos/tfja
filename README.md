@@ -115,7 +115,7 @@ Um `<textarea>` recebe o texto da súmula (também no padrão colado do grupo), 
 
 **Modelo:** o botão "📄 Inserir modelo" preenche o texto com um esqueleto já no formato certo, usando os emojis dos times selecionados. Basta trocar os nomes — é a forma mais segura de evitar erro de formato.
 
-**Cabeçalho** (`parseHeader`) — título (1ª linha com "súmula"; "FUTEBOL" vira "TJFA"), linhas de metadados (liga/data) até a primeira seção `GOLS:`/`CARTÕES:`, linhas `JOGO nn: 🔵2x2🟡` e a linha `🔵🏆CAMPEÃO` (vira "🏆 CAMPEÃO: <nome do time>"; pode vir na mesma linha da data). O placar vem da **última** linha `JOGO` (o jogo resumido) e cada número é associado ao time pelo emoji, então a ordem na linha pode estar invertida.
+**Cabeçalho** (`parseHeader`) — título (1ª linha com "súmula"; "FUTEBOL" vira "TJFA"), linhas de metadados (liga/data) até a primeira seção `GOLS:`/`CARTÕES:`, linhas `JOGO nn: 🔵2x2🟡` e a linha `🔵🏆CAMPEÃO` (vira "🏆 CAMPEÃO: <nome do time>"; pode vir na mesma linha da data). O placar vem do **último** jogo do texto e cada número é associado ao time pelo emoji, então a ordem na linha pode estar invertida. A linha não precisa começar com `JOGO 01:` — qualquer linha com `🟡1x1🔵` (ou só `1x1`) serve, inclusive depois de `GOLS:`. Com emojis de time nos dois lados, o separador também pode ser `-`, `:` ou `🆚`.
 
 **Gols** (`parseGoalsAndCards`) — dentro da seção `GOLS:`, uma linha só com o emoji do time define de quem são os gols seguintes; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra`.
 

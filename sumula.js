@@ -143,6 +143,10 @@
   const RE_SECTION_GOALS = /^GOLS?\s*:?\s*$/i;
   const RE_SECTION_CARDS = /^CART(Õ|O)ES?\s*:?\s*$/i;
 
+  const EMOJI_ALT = KNOWN_TEAM_EMOJIS.join("|");
+  const RE_SCORE_EMOJI = new RegExp(`(${EMOJI_ALT})\\s*(\\d+)\\s*(?:[xX×:\\-–]|🆚)\\s*(\\d+)\\s*(${EMOJI_ALT})`);
+  const RE_SCORE_NUM = /(\d+)\s*[xX×]\s*(\d+)/;
+
   // Quebra o texto em linhas já normalizadas. Cabeçalhos "GOLS:" / "CARTÕES:" que vieram
   // grudados em outra linha (ex.: "🟥🔵GOLS:") são separados em linha própria.
   function splitLines(text){
@@ -185,7 +189,7 @@
     for (let i = start; i < lines.length; i++){
       const l = lines[i];
       if (RE_SECTION_GOALS.test(l) || RE_SECTION_CARDS.test(l)) break;
-      if (/^\W*JOGO\s*\d/i.test(l)) { gameLines.push(l); continue; }
+      if (/^\W*JOGO\b/i.test(l) || RE_SCORE_EMOJI.test(l) || RE_SCORE_NUM.test(l)) { gameLines.push(l); continue; }
       if (/CAMPE[ÃA]O/i.test(l)) {
         const em = KNOWN_TEAM_EMOJIS.find(e => l.includes(e));
         champion = em ? sideOfEmoji(em) : null;
@@ -204,24 +208,23 @@
     }
     const meta = metaParts.join(" • ");
 
-    // placar: usa a ÚLTIMA linha "JOGO nn: 🔵2x2🟡" (o jogo que está sendo resumido),
-    // mapeando cada número pelo emoji do time (a ordem na linha pode estar invertida)
-    let score = null;
-    const re = new RegExp(`(${KNOWN_TEAM_EMOJIS.join("|")})\\s*(\\d+)\\s*[xX×]\\s*(\\d+)\\s*(${KNOWN_TEAM_EMOJIS.join("|")})`);
-    for (let i = gameLines.length - 1; i >= 0 && !score; i--){
-      const m = gameLines[i].match(re);
-      if (!m) continue;
+    // placar = ÚLTIMO jogo do texto. Cada número é associado ao time pelo emoji
+    // (a ordem na linha pode estar invertida). Procura no texto inteiro, não só em "JOGO nn:",
+    // para aceitar variações como "Placar: 🔵2x1🟡" ou o placar depois de GOLS:.
+    const scoreFromEmojiLine = (l) => {
+      const m = l.match(RE_SCORE_EMOJI);
+      if (!m) return null;
       const s1 = sideOfEmoji(m[1]), s2 = sideOfEmoji(m[4]);
-      if (s1 && s2 && s1 !== s2){
-        score = { [s1]: parseInt(m[2], 10), [s2]: parseInt(m[3], 10) };
-      }
-    }
-    if (!score){
-      // fallback: só números ("JOGO 01: 2x0"), última ocorrência
-      for (let i = gameLines.length - 1; i >= 0 && !score; i--){
-        const m = gameLines[i].match(/(\d+)\s*[xX×]\s*(\d+)/);
-        if (m) score = { red: parseInt(m[1], 10), black: parseInt(m[2], 10) };
-      }
+      return (s1 && s2 && s1 !== s2) ? { [s1]: parseInt(m[2], 10), [s2]: parseInt(m[3], 10) } : null;
+    };
+    const scoreFromNumLine = (l) => {
+      const m = l.match(RE_SCORE_NUM); // fallback: só números ("JOGO 01: 2x0"), 1º = esquerda
+      return m ? { red: parseInt(m[1], 10), black: parseInt(m[2], 10) } : null;
+    };
+    let score = null;
+    for (let i = lines.length - 1; i >= 0 && !score; i--) score = scoreFromEmojiLine(lines[i]);
+    for (const pool of [gameLines, lines]){
+      for (let i = pool.length - 1; i >= 0 && !score; i--) score = scoreFromNumLine(pool[i]);
     }
 
     return { title, meta, score, hasGameLine: gameLines.length > 0 };
