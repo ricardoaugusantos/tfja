@@ -5,8 +5,9 @@ Todas as mudanças notáveis do projeto ficam registradas aqui. O número de ver
 ## [1.7.2] - 2026-12-05
 
 ### Corrigido
-- Placar não era reconhecido quando o "x" do `1x1` era a letra cirílica `х`/`Х` (idêntica ao X latino, comum em teclado de celular/autocorreção): a linha ia para o subtítulo e o placar ficava "-". Agora esse "x" é convertido para o latino entre números.
-- Navegador podia continuar com o `sumula.js`/`app.js` antigo em cache depois de um deploy: os scripts e CSS agora são carregados com `?v=<versão>` (ex.: `sumula.js?v=1.7.2`).
+- Placar do Jogo 48 continuou como "-" mesmo depois do 1.7.1 ter sido publicado (a linha `🟡1X1🔵` ia para o subtítulo). Duas causas prováveis, ambas tratadas aqui. Depois da 1.7.2 o placar voltou a sair na imagem; não foi possível distinguir qual das duas era a causa real:
+  - o "x" do placar ser a letra cirílica `х`/`Х` (idêntica ao X latino, comum em teclado de celular/autocorreção) — agora esse "x" é convertido para o latino entre números;
+  - o navegador manter o `sumula.js`/`app.js` antigo em cache depois de um deploy — scripts e CSS agora carregam com `?v=<versão>` (ex.: `sumula.js?v=1.7.2`), que precisa ser trocado a cada versão (ver README, seção Deploy).
 
 ## [1.7.1] - 2026-12-05
 
