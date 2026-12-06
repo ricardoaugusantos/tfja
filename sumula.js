@@ -67,6 +67,8 @@
     if (!s) return "";
     try { s = s.normalize("NFC"); } catch {}
     s = s.replace(/[️‍​‌‎‏]/g, "");
+    // "x" cirílico (х/Х, comum em teclado de celular) entre números vira "x" latino: 1х1 → 1x1
+    s = s.replace(/(\d)\s*[хХ]\s*(\d)/g, "$1x$2");
     return s;
   }
 

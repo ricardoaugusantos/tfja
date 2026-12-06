@@ -115,7 +115,7 @@ Um `<textarea>` recebe o texto da súmula (também no padrão colado do grupo), 
 
 **Modelo:** o botão "📄 Inserir modelo" preenche o texto com um esqueleto já no formato certo, usando os emojis dos times selecionados. Basta trocar os nomes — é a forma mais segura de evitar erro de formato.
 
-**Cabeçalho** (`parseHeader`) — título (1ª linha com "súmula"; "FUTEBOL" vira "TJFA"), linhas de metadados (liga/data) até a primeira seção `GOLS:`/`CARTÕES:`, linhas `JOGO nn: 🔵2x2🟡` e a linha `🔵🏆CAMPEÃO` (vira "🏆 CAMPEÃO: <nome do time>"; pode vir na mesma linha da data). O placar vem do **último** jogo do texto e cada número é associado ao time pelo emoji, então a ordem na linha pode estar invertida. A linha não precisa começar com `JOGO 01:` — qualquer linha com `🟡1x1🔵` (ou só `1x1`) serve, inclusive depois de `GOLS:`. Com emojis de time nos dois lados, o separador também pode ser `-`, `:` ou `🆚`.
+**Cabeçalho** (`parseHeader`) — título (1ª linha com "súmula"; "FUTEBOL" vira "TJFA"), linhas de metadados (liga/data) até a primeira seção `GOLS:`/`CARTÕES:`, linhas `JOGO nn: 🔵2x2🟡` e a linha `🔵🏆CAMPEÃO` (vira "🏆 CAMPEÃO: <nome do time>"; pode vir na mesma linha da data). O placar vem do **último** jogo do texto e cada número é associado ao time pelo emoji, então a ordem na linha pode estar invertida. A linha não precisa começar com `JOGO 01:` — qualquer linha com `🟡1x1🔵` (ou só `1x1`) serve, inclusive depois de `GOLS:`. Com emojis de time nos dois lados, o separador também pode ser `-`, `:` ou `🆚`. O "x" pode ser maiúsculo, `×` ou até o `х` cirílico (parecido com o X) que alguns teclados de celular inserem.
 
 **Gols** (`parseGoalsAndCards`) — dentro da seção `GOLS:`, uma linha só com o emoji do time define de quem são os gols seguintes; linhas com ⚽ são gols, no formato `⚽Nome(🅰️Assistente)` ou `⚽Nome Contra`.
 
@@ -148,6 +148,8 @@ Exposto em `window.TJFA`, é importado (via `<script>`, não módulo ES) tanto p
 ./deploy.sh --dry-run  # simula o sync, sem alterar nada
 ```
 Faz `aws s3 sync` da pasta do projeto para o bucket `tjfa-separador-times` (com `--delete`, ou seja, remove do bucket o que não existe mais localmente), excluindo `.git/`, `.github/`, `.claude/`, qualquer `*.md` (README, CHANGELOG, REGRAS_SORTEIO etc.), `deploy.sh` e `commit-push.sh` — no bucket só vai o que é funcional pro site (HTML/CSS/JS/imagens). Depois cria uma invalidação no CloudFront (`E1J2ZQSTRGIFYP`) para `/*` e aguarda a propagação terminar. Requer AWS CLI configurado com permissão nesse bucket/distribuição.
+
+**Ao subir de versão**, troque o `?v=` dos `<script>`/`<link>` em `sumula.html` e `sorteador.html` junto com o número exibido (`v1.x`): é isso que força o navegador a baixar o JS/CSS novo em vez de usar o cache.
 
 ### `commit-push.sh` — publica no GitHub
 ```bash

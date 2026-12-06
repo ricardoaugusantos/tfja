@@ -2,6 +2,12 @@
 
 Todas as mudanças notáveis do projeto ficam registradas aqui. O número de versão aparece no rodapé/topo de `index.html`, `sorteador.html` e `sumula.html`.
 
+## [1.7.2] - 2026-12-05
+
+### Corrigido
+- Placar não era reconhecido quando o "x" do `1x1` era a letra cirílica `х`/`Х` (idêntica ao X latino, comum em teclado de celular/autocorreção): a linha ia para o subtítulo e o placar ficava "-". Agora esse "x" é convertido para o latino entre números.
+- Navegador podia continuar com o `sumula.js`/`app.js` antigo em cache depois de um deploy: os scripts e CSS agora são carregados com `?v=<versão>` (ex.: `sumula.js?v=1.7.2`).
+
 ## [1.7.1] - 2026-12-05
 
 ### Corrigido
